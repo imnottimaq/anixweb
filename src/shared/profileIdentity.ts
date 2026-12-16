@@ -1,9 +1,10 @@
+import { getCorsApiUrl } from './apiClient';
 import { getCandidateProfileId, getStoredRoomIdentity, saveRoomIdentity } from './roomParticipant';
 
 type SearchProfile = { id: number; login: string; avatar?: string | null };
 
 export async function resolveAndStoreProfileIdentity(login: string): Promise<number | null> {
-    const response = await fetch('https://api-s.anixsekai.com/search/profiles/0', {
+    const response = await fetch(getCorsApiUrl('/search/profiles/0'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: login.trim(), searchBy: 0 }),

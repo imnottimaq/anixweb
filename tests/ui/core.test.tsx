@@ -363,7 +363,7 @@ describe('API Client (src/shared/apiClient.ts)', () => {
             await apiGet('/items', 'my-token', { headers: { 'X-Custom': 'yes' } });
 
             expect(fetchMock).toHaveBeenCalledWith(
-                'https://api-s.anixsekai.com/items?token=my-token',
+                getCorsProxyUrl('https://api-s.anixsekai.com/items?token=my-token'),
                 { headers: { 'X-Custom': 'yes' } }
             );
         });
@@ -378,7 +378,7 @@ describe('API Client (src/shared/apiClient.ts)', () => {
             await apiPost('/update', 'my-token', { name: 'test' }, { 'Api-Version': 'v2' });
 
             expect(fetchMock).toHaveBeenCalledWith(
-                'https://api-s.anixsekai.com/update?token=my-token',
+                getCorsProxyUrl('https://api-s.anixsekai.com/update?token=my-token'),
                 {
                     method: 'POST',
                     headers: {
@@ -403,7 +403,7 @@ describe('API Client (src/shared/apiClient.ts)', () => {
             await apiPostForm('/upload', 'my-token', formData);
 
             expect(fetchMock).toHaveBeenCalledWith(
-                'https://api-s.anixsekai.com/upload?token=my-token',
+                getCorsProxyUrl('https://api-s.anixsekai.com/upload?token=my-token'),
                 {
                     method: 'POST',
                     body: formData,
@@ -500,13 +500,13 @@ describe('API Client (src/shared/apiClient.ts)', () => {
 
             await result.current.get('/endpoint');
             expect(fetchMock).toHaveBeenCalledWith(
-                'https://api-s.anixsekai.com/endpoint?token=hook-user-token-999',
+                getCorsProxyUrl('https://api-s.anixsekai.com/endpoint?token=hook-user-token-999'),
                 undefined
             );
 
             await result.current.post('/post-endpoint', { foo: 'bar' }, { 'Api-Version': 'v2' });
             expect(fetchMock).toHaveBeenCalledWith(
-                'https://api-s.anixsekai.com/post-endpoint?token=hook-user-token-999',
+                getCorsProxyUrl('https://api-s.anixsekai.com/post-endpoint?token=hook-user-token-999'),
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Api-Version': 'v2' },
@@ -517,7 +517,7 @@ describe('API Client (src/shared/apiClient.ts)', () => {
             const form = new FormData();
             await result.current.postForm('/form-test', form);
             expect(fetchMock).toHaveBeenCalledWith(
-                'https://api-s.anixsekai.com/form-test?token=hook-user-token-999',
+                getCorsProxyUrl('https://api-s.anixsekai.com/form-test?token=hook-user-token-999'),
                 { method: 'POST', body: form }
             );
 

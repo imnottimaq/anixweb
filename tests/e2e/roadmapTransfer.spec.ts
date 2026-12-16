@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { mockAnime1 } from './fixtures/mockData';
 import { defaultAppSettings } from '../../src/shared/types/settings';
@@ -10,9 +10,9 @@ test('native Shikimori JSON with a null note automatically matches the exact ani
     ...defaultAppSettings, appearance: { ...defaultAppSettings.appearance, language: 'english' },
   } });
   const anime = { ...mockAnime1, id: 42001, title_ru: 'Great Teacher Onizuka', title_original: 'Great Teacher Onizuka', profile_list_status: 0, your_vote: 0 };
-  await page.route('**/search/releases/0**', route => route.fulfill({ json: { code: 0, releases: [anime] } }));
+  await page.route(anixartApiRoute('/search/releases/0**'), route => route.fulfill({ json: { code: 0, releases: [anime] } }));
   let saved = false;
-  await page.route('**/profile/list/add/1/42001**', route => {
+  await page.route(anixartApiRoute('/profile/list/add/1/42001**'), route => {
     saved = true;
     return route.fulfill({ json: { code: 0 } });
   });
@@ -39,17 +39,17 @@ test('list export resolves a genuine Shikimori candidate and saves its ID rather
   } });
   const anime = { ...mockAnime1, id: 42001, title_ru: 'Cowboy Bebop', title_original: 'Cowboy Bebop', profile_list_status: 1, your_vote: 4 };
   let exportRequests = 0;
-  await page.route('**/export/bookmarks**', async route => {
+  await page.route(anixartApiRoute('/export/bookmarks**'), async route => {
     exportRequests++;
     expect(route.request().method()).toBe('POST');
-    expect(new URL(route.request().url()).searchParams.get('token')).toBe('test-auth-token-123');
+    expect(new URL(upstreamUrl(route.request().url())).searchParams.get('token')).toBe('test-auth-token-123');
     expect(route.request().postDataJSON()).toEqual({ bookmarksExportProfileLists: [1, 2, 3, 4, 5] });
     return route.fulfill({ json: { releases: [{ ...anime, is_favorite: false }] } });
   });
   let catalogRequests = 0;
   await page.route('https://shikimori.one/api/animes**', route => {
     catalogRequests++;
-    expect(new URL(route.request().url()).searchParams.get('search')).toBe('Cowboy Bebop');
+    expect(new URL(upstreamUrl(route.request().url())).searchParams.get('search')).toBe('Cowboy Bebop');
     return route.fulfill({ json: [{ id: 1, name: 'Cowboy Bebop', russian: 'Cowboy Bebop', kind: 'tv', aired_on: '1998-04-03' }] });
   });
   await page.goto('/settings');

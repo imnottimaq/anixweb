@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { defaultAppSettings } from '../../src/shared/types/settings';
 import { mockAnime1 } from './fixtures/mockData';
@@ -14,7 +14,7 @@ async function setup(page: Page) {
 test('Donghua uses the native China filter and can be the default Home tab', async ({ page }) => {
     await setup(page);
     const filters: Record<string, unknown>[] = [];
-    await page.route('https://api-s.anixsekai.com/filter/**', async route => {
+    await page.route(anixartApiRoute('/filter/**'), async route => {
         filters.push(route.request().postDataJSON());
         await route.fulfill({ json: { code: 0, content: [mockAnime1] } });
     });

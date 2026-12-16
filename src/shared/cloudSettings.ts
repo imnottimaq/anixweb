@@ -33,27 +33,12 @@ export function safeSetItem(key: string, value: string): void {
     memoryFallback.set(key, value);
 }
 
-export function safeRemoveItem(key: string): void {
-    try {
-        if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
-            localStorage.removeItem(key);
-        }
-    } catch {
-        // Fall back to memory
-    }
-    memoryFallback.delete(key);
-}
-
 export function isAutoSyncAccountEnabled(): boolean {
     return safeGetItem(AUTO_SYNC_STORAGE) !== 'false';
 }
 
 export function setAutoSyncAccountEnabled(enabled: boolean): void {
     safeSetItem(AUTO_SYNC_STORAGE, enabled ? 'true' : 'false');
-}
-
-export function getAccountLastSynced(userId: number): string | null {
-    return safeGetItem(`anixweb_account_last_sync_${userId}`);
 }
 
 export function validateSettingsPayload(data: unknown): CloudSettingsPayload {
@@ -119,7 +104,6 @@ export async function saveAccountSettings(
         throw new Error(`Failed to save settings to server: status ${serverRes.status}`);
     }
 
-    safeSetItem(`anixweb_account_last_sync_${userId}`, uploadedAt);
 
     return {
         ok: true,

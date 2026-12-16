@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { mockAnime1, mockAnime2, mockAnime3 } from './fixtures/mockData';
 
@@ -21,7 +21,7 @@ async function applyGenres(page: Page, text = 'action, fantasy, action, ') {
 test('genre typing preserves separators and Apply trims and deduplicates the API values', async ({ page }) => {
   await prepareFilters(page);
   const requests: Record<string, unknown>[] = [];
-  await page.route('**/filter/*', route => {
+  await page.route(anixartApiRoute('/filter/*'), route => {
     requests.push(route.request().postDataJSON());
     return route.fulfill({ json: { code: 0, content: [mockAnime1], total_count: 1, total_page_count: 1, current_page: 0 } });
   });
@@ -37,8 +37,8 @@ test('filter pagination deduplicates releases, retries the failed page, and stop
   await prepareFilters(page);
   const pages: number[] = [];
   let failLastPage = true;
-  await page.route('**/filter/*', route => {
-    const index = Number(new URL(route.request().url()).pathname.split('/').at(-1));
+  await page.route(anixartApiRoute('/filter/*'), route => {
+    const index = Number(new URL(upstreamUrl(route.request().url())).pathname.split('/').at(-1));
     pages.push(index);
     if (index === 2 && failLastPage) return route.fulfill({ status: 503, body: 'Unavailable' });
     const content = index === 0 ? [mockAnime1] : index === 1 ? [mockAnime1, mockAnime2] : [mockAnime3];
@@ -72,8 +72,8 @@ test('removing a filter restarts page zero and ignores a late page from the prev
   const pending = new Promise<void>(resolve => { releaseOldPage = resolve; });
   const started = new Promise<void>(resolve => { oldPageStarted = resolve; });
   const finished = new Promise<void>(resolve => { oldPageFinished = resolve; });
-  await page.route('**/filter/*', async route => {
-    const index = Number(new URL(route.request().url()).pathname.split('/').at(-1));
+  await page.route(anixartApiRoute('/filter/*'), async route => {
+    const index = Number(new URL(upstreamUrl(route.request().url())).pathname.split('/').at(-1));
     const genres = route.request().postDataJSON().genres as string[];
     requests.push({ index, genres });
     if (index === 1) {

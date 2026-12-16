@@ -1,4 +1,5 @@
 export const WATCH_PROGRESS_STORAGE_KEY = 'watch_progress';
+const WATCH_DURATION_STORAGE_KEY = 'watch_duration';
 export const CONTINUE_WATCHING_STORAGE_KEY = 'continue_watching';
 
 export type WatchProgress = Record<string, Record<string, number>>;
@@ -14,16 +15,23 @@ export interface ContinueWatchingItem {
     updatedAt: number;
 }
 
-export function getWatchProgress(): WatchProgress {
+function readEpisodeTimes(key: string): WatchProgress {
     try {
-        const rawProgress = localStorage.getItem(WATCH_PROGRESS_STORAGE_KEY);
-        return rawProgress ? JSON.parse(rawProgress) : {};
+        return JSON.parse(localStorage.getItem(key) ?? '{}') ?? {};
     } catch {
         return {};
     }
 }
 
-export function saveWatchProgress(animeId: number, episodeKey: string, seconds: number) {
+export function getWatchProgress(): WatchProgress {
+    return readEpisodeTimes(WATCH_PROGRESS_STORAGE_KEY);
+}
+
+export function getWatchDurations(): WatchProgress {
+    return readEpisodeTimes(WATCH_DURATION_STORAGE_KEY);
+}
+
+export function saveWatchProgress(animeId: number, episodeKey: string, seconds: number, duration?: number) {
     const progress = getWatchProgress();
     const animeProgress = progress[String(animeId)] ?? {};
 
@@ -33,22 +41,25 @@ export function saveWatchProgress(animeId: number, episodeKey: string, seconds: 
     };
 
     localStorage.setItem(WATCH_PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+
+    if (duration === undefined || !Number.isFinite(duration) || duration <= 0) return;
+    const durations = getWatchDurations();
+    const animeDurations = durations[String(animeId)] ?? {};
+    if (animeDurations[episodeKey] === duration) return;
+    durations[String(animeId)] = { ...animeDurations, [episodeKey]: duration };
+    localStorage.setItem(WATCH_DURATION_STORAGE_KEY, JSON.stringify(durations));
 }
 
 export function clearWatchProgress(animeId: number, episodeKey: string) {
-    const progress = getWatchProgress();
     const animeKey = String(animeId);
-    const animeProgress = progress[animeKey];
-
-    if (!animeProgress || !(episodeKey in animeProgress)) return;
-
-    delete animeProgress[episodeKey];
-
-    if (Object.keys(animeProgress).length === 0) {
-        delete progress[animeKey];
+    for (const key of [WATCH_PROGRESS_STORAGE_KEY, WATCH_DURATION_STORAGE_KEY]) {
+        const times = readEpisodeTimes(key);
+        const episodes = times[animeKey];
+        if (!episodes || !(episodeKey in episodes)) continue;
+        delete episodes[episodeKey];
+        if (Object.keys(episodes).length === 0) delete times[animeKey];
+        localStorage.setItem(key, JSON.stringify(times));
     }
-
-    localStorage.setItem(WATCH_PROGRESS_STORAGE_KEY, JSON.stringify(progress));
 }
 
 const MAX_CONTINUE_WATCHING_ITEMS = 20;

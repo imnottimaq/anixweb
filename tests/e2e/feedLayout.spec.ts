@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { defaultAppSettings } from '../../src/shared/types/settings';
 import { feedArticle, feedPage } from '../fixtures/feed';
@@ -11,8 +11,8 @@ for (const width of [1280, 820]) {
 test(`feed stays horizontally aligned while switching through a short loading state at ${width}px`, async ({ page }) => {
     await setupDeterministicNetwork(page, { isLoggedIn: true });
     await seedStorageState(page, { isLoggedIn: true, settings: { ...defaultAppSettings, appearance: { ...defaultAppSettings.appearance, language: 'english' } } });
-    await page.route('https://api-s.anixsekai.com/**', route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/**'), route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         return route.fulfill({ json: path === '/channel/subscription/count'
             ? { code: 0, subscription_count: 1 } : feedPage([feedArticle]) });
     });
@@ -24,7 +24,7 @@ test(`feed stays horizontally aligned while switching through a short loading st
     }));
     let finishLoading!: () => void;
     const pending = new Promise<void>(resolve => { finishLoading = resolve; });
-    await page.route('**/feed/latest/all/0?*', async route => {
+    await page.route(anixartApiRoute('/feed/latest/all/0?*'), async route => {
         await pending;
         await route.fulfill({ json: feedPage([feedArticle]) });
     });

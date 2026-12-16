@@ -6,6 +6,6 @@ RoomProvider lives above the router and owns one RoomClient per signed-in browse
 
 RoomClient accepts validated revisioned snapshots, rejects outdated snapshots, waits for command acknowledgements, rejects outstanding commands on disconnection, and acquires a new ticket for each reconnect. Reconnect delays are 0.5/1/2/4 seconds with jitter. Replacement, kick and closure stop automatic reconnect; the replaced tab offers “Continue here”. A 5-second heartbeat and a 10-second initial snapshot timeout detect dead connections. Pending commands are never replayed.
 
-The shared protocol is generated from the server source with `npm run sync:protocol`. Update the server contract first and synchronize before making interface changes. Run `node --test tests/roomClient.test.mjs` for transport regressions, plus the project's player, bridge and browser tests.
+Update the server contract first and run `npm run sync:protocol` in the sibling `anixweb-server` repository to copy it into this client. Run `node --test tests/roomClient.test.mjs` here for transport regressions, plus the project's player, bridge and browser tests.
 
 Rooms under the old protocol are not migrated. Create a new v2 room. Private invitations include `?code=...`; returning participants retain the invitation code in their tab's membership record. Opening a room no longer redirects into playback: its page retains member and host controls, and the player displays the same RoomPanel.

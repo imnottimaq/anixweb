@@ -19,6 +19,7 @@ import {
 } from '../src/shared/proxy.ts';
 import {
     getApiUrl,
+    getCorsApiUrl,
     apiGetViaAgent,
     apiPostViaAgent,
     apiPostFormViaAgent,
@@ -51,8 +52,8 @@ const postAnonCode = ts.transpileModule(postAnonNode.getText(editAccountAst), { 
 const uploadAvatarCode = ts.transpileModule(uploadAvatarNode.getText(editAccountAst), { compilerOptions: { target: ts.ScriptTarget.ES2023 } }).outputText;
 
 function getEditAccountHelpers(fetchImpl) {
-    const fn = new Function('fetch', 'getAgentProxyUrl', `${postAnonCode}\n${uploadAvatarCode}\nreturn { postAnonymousForm, uploadAvatarRequest };`);
-    return fn(fetchImpl, getAgentProxyUrl);
+    const fn = new Function('fetch', 'getAgentProxyUrl', 'getApiUrl', 'getCorsApiUrl', `${postAnonCode}\n${uploadAvatarCode}\nreturn { postAnonymousForm, uploadAvatarRequest };`);
+    return fn(fetchImpl, getAgentProxyUrl, getApiUrl, getCorsApiUrl);
 }
 
 test('base URLs and trailing slashes normalization', () => {
@@ -210,30 +211,34 @@ test('all agent methods route to new server proxy and never to legacy proxy', as
     }
 });
 
-test('avatar callers route through server agentproxy and never fallback to legacy proxy', async () => {
+test('account forms use the configured proxy without retrying direct requests', async () => {
     const originalProxy = process.env.VITE_PROXY_SERVER_URL;
     process.env.VITE_PROXY_SERVER_URL = 'http://server-proxy:8787';
 
     try {
-        // postAnonymousForm fallback to agentproxy on failure
         const recordedAnon = [];
         const mockFetchAnon = async (url, init) => {
             recordedAnon.push({ url: String(url), init });
-            if (url.startsWith('https://api-s.anixsekai.com')) {
-                // Direct request fails with network error, triggering fallback
-                throw new TypeError('Failed to fetch (CORS/network)');
-            }
-            // Proxied request succeeds
             return new Response(JSON.stringify({ code: 0, hash: 'test-hash' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         };
         const { postAnonymousForm } = getEditAccountHelpers(mockFetchAnon);
 
         const anonRes = await postAnonymousForm('/auth/restore', { data: 'testuser' });
         assert.equal(anonRes.hash, 'test-hash');
-        assert.equal(recordedAnon.length, 2);
-        assert.ok(recordedAnon[0].url.startsWith('https://api-s.anixsekai.com/auth/restore'));
-        assert.ok(recordedAnon[1].url.startsWith('http://server-proxy:8787/agentproxy?url='));
-        assert.ok(!recordedAnon[1].url.includes('kodik-proxy.imnottimaq.workers.dev'));
+        assert.equal(recordedAnon.length, 1);
+        const anonymousUrl = new URL(recordedAnon[0].url);
+        assert.equal(anonymousUrl.origin, 'http://server-proxy:8787');
+        assert.equal(anonymousUrl.pathname, '/corsproxy');
+        assert.equal(anonymousUrl.searchParams.get('url'), 'https://api-s.anixsekai.com/auth/restore');
+        assert.equal(recordedAnon[0].init.body.get('data'), 'testuser');
+
+        let failedAttempts = 0;
+        const failedForm = getEditAccountHelpers(async () => {
+            failedAttempts++;
+            return Response.json({ code: 1 }, { status: 503 });
+        });
+        await assert.rejects(failedForm.postAnonymousForm('/auth/restore', { data: 'testuser' }));
+        assert.equal(failedAttempts, 1);
 
         // uploadAvatarRequest (multipart upload)
         const recordedAvatar = [];

@@ -1,3 +1,4 @@
+import { anixartApiRoute, upstreamUrl } from './helpers/network';
 import {test, expect, type Page} from '@playwright/test';
 import {setupDeterministicNetwork} from './helpers/network';
 import {seedStorageState} from './helpers/auth';
@@ -12,8 +13,8 @@ async function fixture(page: Page, loggedIn=true) {
     let failMutation=false;
     let mutationGate: Promise<void> | undefined;
     let releaseMutation: (()=>void) | undefined;
-    await page.route('https://api-s.anixsekai.com/**',async route=>{
-        const path=new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/**'),async route=>{
+        const path=new URL(upstreamUrl(route.request().url())).pathname;
         if(path.startsWith('/filter/'))return route.fulfill({json:createPagedResponse([current])});
         if(path==='/release/101'){reads++;if(readFailures-->0)return route.fulfill({status:503,json:{code:503}});return route.fulfill({json:{code:0,release:current}});}
         if(path.startsWith('/profile/list/add/') || /^\/favorite\/(add|delete)\//.test(path)) {

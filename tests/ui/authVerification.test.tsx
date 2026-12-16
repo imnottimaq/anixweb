@@ -1,3 +1,4 @@
+import { getCorsProxyUrl } from '../../src/shared/proxy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -52,12 +53,12 @@ describe('account verification forms', () => {
         await registrationDetails(user); await user.keyboard('{Enter}');
         const code = await screen.findByLabelText('Code from email');
         expect(code).toHaveFocus();
-        expect(request.mock.calls[0][0]).toBe('https://api-s.anixsekai.com/auth/signUp');
+        expect(request.mock.calls[0][0]).toBe(getCorsProxyUrl('https://api-s.anixsekai.com/auth/signUp'));
         expect(postedBody(0)).toEqual({ login: 'viewer', email: 'viewer@example.com', password: 'password123' });
         expect(request.mock.calls[0][1]).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
         await user.type(code, '123456{Enter}');
         expect(await screen.findByText('Account destination')).toBeVisible();
-        expect(request.mock.calls[1][0]).toBe('https://api-s.anixsekai.com/auth/verify');
+        expect(request.mock.calls[1][0]).toBe(getCorsProxyUrl('https://api-s.anixsekai.com/auth/verify'));
         expect(postedBody(1)).toEqual({ login: 'viewer', email: 'viewer@example.com', password: 'password123', hash: 'registration-hash', code: '123456' });
         expect(setUserId).toHaveBeenCalledWith(42); expect(setUserToken).toHaveBeenCalledWith('session-token');
     });
@@ -71,12 +72,12 @@ describe('account verification forms', () => {
         await user.type(screen.getByLabelText('Username'), 'viewer{Enter}');
         const code = await screen.findByLabelText('Code from email');
         expect(postedBody(0)).toEqual({ data: 'viewer' });
-        expect(request.mock.calls[0][0]).toBe('https://api-s.anixsekai.com/auth/restore');
+        expect(request.mock.calls[0][0]).toBe(getCorsProxyUrl('https://api-s.anixsekai.com/auth/restore'));
         await user.type(code, '654321');
         await user.type(screen.getByLabelText('Password', { exact: true }), 'newpassword');
         await user.type(screen.getByLabelText('Confirm password'), 'newpassword{Enter}');
         expect(await screen.findByText('Account destination')).toBeVisible();
-        expect(request.mock.calls[1][0]).toBe('https://api-s.anixsekai.com/auth/restore/verify');
+        expect(request.mock.calls[1][0]).toBe(getCorsProxyUrl('https://api-s.anixsekai.com/auth/restore/verify'));
         expect(postedBody(1)).toEqual({ data: 'viewer', password: 'newpassword', hash: 'restore-hash', code: '654321' });
     });
 

@@ -1,3 +1,4 @@
+import { upstreamUrl } from '../helpers/upstreamUrl';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -103,7 +104,7 @@ describe('LoginScreen (src/pages/LoginScreen.tsx)', () => {
     it('successfully logs in, updates user context, saves room identity, and navigates to /account', async () => {
         const user = userEvent.setup();
         const fetchMock = vi.fn().mockImplementation(async (url: string) => {
-            if (url.includes('/auth/signIn')) {
+            if (upstreamUrl(url).includes('/auth/signIn')) {
                 return {
                     ok: true,
                     status: 200,
@@ -132,7 +133,7 @@ describe('LoginScreen (src/pages/LoginScreen.tsx)', () => {
         });
 
         const calledUrl = fetchMock.mock.calls[0][0] as string;
-        expect(calledUrl).toContain('/auth/signIn?login=naruto_fan&password=secret_pass_123');
+        expect(upstreamUrl(calledUrl)).toContain('/auth/signIn?login=naruto_fan&password=secret_pass_123');
 
         await waitFor(() => {
             expect(onTokenChange).toHaveBeenCalledWith('valid-test-token-12345');
@@ -154,14 +155,14 @@ describe('LoginScreen (src/pages/LoginScreen.tsx)', () => {
     it('resolves profile identity via /search/profiles/0 when profile is not returned inline', async () => {
         const user = userEvent.setup();
         const fetchMock = vi.fn().mockImplementation(async (url: string) => {
-            if (url.includes('/auth/signIn')) {
+            if (upstreamUrl(url).includes('/auth/signIn')) {
                 return {
                     ok: true,
                     status: 200,
                     json: async () => mockLoginResponses.successWithoutProfile,
                 } as Response;
             }
-            if (url.includes('/search/profiles/0')) {
+            if (upstreamUrl(url).includes('/search/profiles/0')) {
                 return {
                     ok: true,
                     status: 200,

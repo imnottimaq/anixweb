@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { mockAnime1, mockProfile } from './fixtures/mockData';
 import { defaultAppSettings } from '../../src/shared/types/settings';
@@ -30,8 +30,8 @@ test('weekly comments resolve interleaved and forward JSON identity references t
     id: index + 1, profile: mockProfile, release, message: `Identity comment ${index + 1}`,
     timestamp: 1700000000, vote_count: 1, reply_count: 0, is_spoiler: false,
   }));
-  await page.route('**/discover/*', route => new URL(route.request().url()).hostname !== 'api-s.anixsekai.com' ? route.fallback() : route.fulfill({ json: {
-    code: 0, content: new URL(route.request().url()).pathname === '/discover/comments' ? comments : [],
+  await page.route(anixartApiRoute('/discover/*'), route => new URL(upstreamUrl(route.request().url())).hostname !== 'api-s.anixsekai.com' ? route.fallback() : route.fulfill({ json: {
+    code: 0, content: new URL(upstreamUrl(route.request().url())).pathname === '/discover/comments' ? comments : [],
   } }));
   await page.goto('/overview');
   for (const [number, id, title] of [[1, 9102, 'Second season'], [2, 9101, 'First season'],
@@ -85,7 +85,7 @@ test('schedule retries an outage and day navigation uses the real weekday payloa
     ...defaultAppSettings, appearance: { ...defaultAppSettings.appearance, language: 'english' },
   } });
   let fail = true;
-  await page.route('**/schedule', route => new URL(route.request().url()).hostname !== 'api-s.anixsekai.com' ? route.fallback() : fail
+  await page.route(anixartApiRoute('/schedule'), route => new URL(upstreamUrl(route.request().url())).hostname !== 'api-s.anixsekai.com' ? route.fallback() : fail
     ? route.fulfill({ status: 503, body: 'Unavailable' })
     : route.fulfill({ json: { code: 0,
       monday: [{ ...mockAnime1, title_original: 'Monday broadcast', title_ru: 'Monday broadcast' }],
@@ -108,8 +108,8 @@ test('popular respects pagination metadata and retains loaded releases while ret
   } });
   let failNext = true;
   const requestedPages: number[] = [];
-  await page.route('**/filter/*', route => {
-    const url = new URL(route.request().url());
+  await page.route(anixartApiRoute('/filter/*'), route => {
+    const url = new URL(upstreamUrl(route.request().url()));
     if (url.hostname !== 'api-s.anixsekai.com') return route.fallback();
     expect(route.request().postDataJSON().sort).toBe(3);
     const number = Number(url.pathname.split('/').at(-1));

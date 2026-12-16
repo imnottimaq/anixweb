@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { defaultAppSettings } from '../../src/shared/types/settings';
 import { feedArticle, feedChannel, feedPage } from '../fixtures/feed';
@@ -10,8 +10,8 @@ async function setup(page: Page, options: { creator?: boolean; administrator?: b
     await setupDeterministicNetwork(page, { isLoggedIn: true });
     await seedStorageState(page, { isLoggedIn: true, onboarded: true, settings: { ...defaultAppSettings, appearance: { ...defaultAppSettings.appearance, language: 'english', theme: options.theme ?? 'dark' } } });
     const channel = { ...feedChannel, cover: 'https://images.example.com/cover.jpg', is_creator: options.creator ?? true, is_administrator_or_higher: options.administrator ?? true, is_episode_channel_widget_enabled: true, episode_channel_widget_sort: 1, episode_channel_widget_popularity_period: 2, episode_channel_widget_article_count: 4 };
-    await page.route('https://api-s.anixsekai.com/**', route => {
-        const url = new URL(route.request().url());
+    await page.route(anixartApiRoute('/**'), route => {
+        const url = new URL(upstreamUrl(route.request().url()));
         expect(url.searchParams.get('token')).toBe('test-auth-token-123');
         if (url.pathname === '/channel/7') return route.fulfill({ json: { code: 0, channel } });
         if (url.pathname === '/channel/editor/available/all') return route.fulfill({ json: { code: 0, channels: [channel] } });
@@ -29,11 +29,11 @@ test('uploads device images with the media token and publishes their unchanged m
     let payload: { payload: { blocks: { type: string; data: { items?: unknown[] } }[] } } | undefined;
     await page.route('https://editor.anixsekai.com/content/upload', route => {
         expect(route.request().headers().authorization).toBe('Bearer editor-token');
-        expect(route.request().url()).not.toContain('token=');
+        expect(upstreamUrl(route.request().url())).not.toContain('token=');
         expect(route.request().postDataBuffer()?.toString()).toContain('name="file"');
         return route.fulfill({ json: { success: 1, file: { url: 'https://images.example.com/upload.png', hash: 'native-image-hash', width: 640, height: 360 } } });
     });
-    await page.route('https://api-s.anixsekai.com/article/create/7*', route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { code: 0, article: feedArticle } }); });
+    await page.route(anixartApiRoute('/article/create/7*'), route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { code: 0, article: feedArticle } }); });
     await page.goto('/feed/compose?channel=7');
     await page.getByLabel('Upload images', { exact: true }).setInputFiles(file);
     await expect(page.getByLabel('Image URLs (one per line)')).toHaveValue('https://images.example.com/upload.png');
@@ -61,11 +61,11 @@ test('resolves native embed metadata and edits quotes and lists before publishin
     await setup(page);
     let submitted: { payload: { blocks: { type: string; data: Record<string, unknown> }[] } } | undefined;
     await page.route('https://editor.anixsekai.com/embed/link*', route => {
-        expect(new URL(route.request().url()).searchParams.get('url')).toBe('https://example.com/article');
+        expect(new URL(upstreamUrl(route.request().url())).searchParams.get('url')).toBe('https://example.com/article');
         expect(route.request().headers().authorization).toBe('Bearer editor-token');
         return route.fulfill({ json: { success: 1, title: 'Link title', hash: 'embed-hash', description: 'Link description' } });
     });
-    await page.route('https://api-s.anixsekai.com/article/create/7*', route => { submitted = route.request().postDataJSON(); return route.fulfill({ json: { code: 0, article: feedArticle } }); });
+    await page.route(anixartApiRoute('/article/create/7*'), route => { submitted = route.request().postDataJSON(); return route.fulfill({ json: { code: 0, article: feedArticle } }); });
     await page.goto('/feed/compose?channel=7');
     await page.getByRole('button', { name: 'Add quote', exact: true }).click();
     await page.getByRole('textbox', { name: 'Quote', exact: true }).fill('A quotation');
@@ -86,7 +86,7 @@ test('resolves native embed metadata and edits quotes and lists before publishin
 test('preserves disabled widget settings while editing other channel fields', async ({ page }) => {
     await setup(page);
     let saved: unknown;
-    await page.route('https://api-s.anixsekai.com/channel/edit/7*', route => { saved = route.request().postDataJSON(); return route.fulfill({ json: { code: 0, channel: feedChannel } }); });
+    await page.route(anixartApiRoute('/channel/edit/7*'), route => { saved = route.request().postDataJSON(); return route.fulfill({ json: { code: 0, channel: feedChannel } }); });
     await page.goto('/feed/studio?edit=7');
     await page.getByRole('checkbox', { name: 'Show channel posts', exact: true }).uncheck();
     await page.getByRole('textbox', { name: 'Channel name', exact: true }).fill('Updated journal');
@@ -99,8 +99,8 @@ test('confirms role changes and blocks, then reloads member lists', async ({ pag
     await setup(page);
     let permission = 0, blocked = false;
     const writes: { path: string; body: Record<string, unknown> }[] = [];
-    await page.route('https://api-s.anixsekai.com/**', route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/**'), route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         if (/\/subscribers\/0$|\/permission\/all\/0$|\/block\/all\/0$/.test(path)) return route.fulfill({ json: feedPage(blocked || !path.includes('/block/') ? [{ id: 9, login: 'Member Nine', permission, is_blocked: blocked }] : []) });
         if (path.endsWith('/permission/manage') || path.endsWith('/block/manage')) {
             const body = route.request().postDataJSON(); writes.push({ path, body });
@@ -139,14 +139,14 @@ test('lets administrators moderate members but reserves role assignment for chan
 
 test('opens paginated reaction and repost lists using native methods', async ({ page }) => {
     await setup(page);
-    await page.route('https://api-s.anixsekai.com/article/votes/41/*', route => {
+    await page.route(anixartApiRoute('/article/votes/41/*'), route => {
         expect(route.request().method()).toBe('POST');
-        const url = new URL(route.request().url());
+        const url = new URL(upstreamUrl(route.request().url()));
         return route.fulfill({ json: feedPage(url.searchParams.get('sort') === '2' ? [] : [{ id: 9, login: 'Member Nine' }]) });
     });
-    await page.route('https://api-s.anixsekai.com/article/reposts/41/*', route => {
+    await page.route(anixartApiRoute('/article/reposts/41/*'), route => {
         expect(route.request().method()).toBe('GET');
-        expect(new URL(route.request().url()).searchParams.get('sort')).toBe('1');
+        expect(new URL(upstreamUrl(route.request().url())).searchParams.get('sort')).toBe('1');
         return route.fulfill({ json: feedPage([{ ...feedArticle, id: 42 }]) });
     });
     await page.goto('/feed/post/41');
@@ -162,7 +162,7 @@ test('opens paginated reaction and repost lists using native methods', async ({ 
 
 test('routes native feed notifications to posts and hides comment spoilers', async ({ page }) => {
     await setup(page);
-    await page.route('https://api-s.anixsekai.com/notification/all/0*', route => route.fulfill({ json: feedPage([
+    await page.route(anixartApiRoute('/notification/all/0*'), route => route.fulfill({ json: feedPage([
         { type: 'article', id: 1, timestamp: 1792100000, article: { id: 41, channel: feedChannel } },
         { type: 'myArticle', id: 2, timestamp: 1792100000, article_comment: { id: 3, message: 'Secret ending', is_spoiler: true, article: { id: 41 }, profile: { id: 9, login: 'Member Nine' } } },
     ]) }));
@@ -202,7 +202,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width: 390, height: 844 });
         await setup(page, { theme });
         const writes: string[] = [];
-        await page.route('https://api-s.anixsekai.com/channel/avatar/upload/7*', route => {
+        await page.route(anixartApiRoute('/channel/avatar/upload/7*'), route => {
             writes.push('avatar');
             expect(route.request().postDataBuffer()?.toString()).toContain('name="image"');
             expect(route.request().postDataBuffer()?.toString()).toContain('filename="channel.png"');

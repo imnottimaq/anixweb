@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { mockAnime1, mockAnime2, createPagedResponse } from './fixtures/mockData';
 
@@ -11,7 +11,7 @@ test.describe('Homepage flow', () => {
     });
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -66,7 +66,7 @@ test.describe('Homepage flow', () => {
     let attemptCount = 0;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -119,7 +119,7 @@ test.describe('Homepage flow', () => {
     let lastFilterPayload: unknown = null;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||

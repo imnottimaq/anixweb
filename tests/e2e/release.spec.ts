@@ -1,3 +1,4 @@
+import { upstreamUrl } from './helpers/network';
 import { test, expect, type Page } from '@playwright/test';
 import { seedStorageState } from './helpers/auth';
 import {
@@ -27,7 +28,7 @@ test.describe('Release screen flow', () => {
     });
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -80,7 +81,7 @@ test.describe('Release screen flow', () => {
 
   test('opens episode selector modal with dub labels and episode list', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -172,7 +173,7 @@ test.describe('Release screen flow', () => {
     let voteSubmitted = false;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -263,7 +264,7 @@ test.describe('Release screen flow', () => {
     let failRequests = true;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -316,7 +317,7 @@ test.describe('Release screen flow', () => {
 
   test('maintains mobile release hierarchy, initial viewport visibility, and no horizontal overflow on 390px and 360px', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getCorsApiUrl } from './shared/apiClient';
 import { RouterProvider } from 'react-router-dom';
 import { router } from './app/router';
 import { type AppSettings, defaultAppSettings } from './shared/types/settings';
@@ -53,7 +54,7 @@ function App() {
       try {
         const candidateId = getCandidateProfileId();
         if (!candidateId) return;
-        const response = await fetch(`https://api-s.anixsekai.com/profile/${candidateId}?token=${userToken}`);
+        const response = await fetch(getCorsApiUrl(`/profile/${candidateId}`, userToken));
         if (!response.ok) return;
 
         const data: { code?: number; is_my_profile?: boolean; profile?: { id?: number | string; login?: string; avatar?: string | null } } = await response.json();

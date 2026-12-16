@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import styles from './DubSelectModal.module.css';
 import { extractVideoLinks } from '../utils/LinkParser';
 import type { VideoSources } from '../shared/types/video';
 import type { PlayerSessionEpisode } from '../shared/playerSession';
 import EyeIcon from '../assets/icons/eye.svg';
-import { clearWatchProgress, getWatchProgress } from '../shared/watchProgress';
+import { clearWatchProgress, getContinueWatchingList, getWatchDurations, getWatchProgress } from '../shared/watchProgress';
 import { Modal } from './ModalTemplate';
 import { useSettings } from '../shared/contexts/settingsContext';
 import { useTranslation } from '../shared/useTranslation';
@@ -46,6 +46,12 @@ function formatProgressTime(seconds: number) {
     const remainingSeconds = String(seconds % 60).padStart(2, '0');
 
     return `${String(minutes).padStart(2, '0')}:${remainingSeconds}`;
+}
+
+function getEpisodeProgressPercent(seconds: number, duration: number | undefined, watched: boolean) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return seconds === -1 || watched ? 100 : 0;
+    if (duration === undefined || !Number.isFinite(duration) || duration <= 0) return null;
+    return Math.min(100, Math.round(seconds / duration * 100));
 }
 
 interface ParsedEpisodeQuery {
@@ -207,7 +213,11 @@ export default function DubSelectModal({
     const episodesRequestRef = useRef(0);
     const activeEpisodeRef = useRef<HTMLButtonElement | null>(null);
     const episodeListRef = useRef<HTMLDivElement | null>(null);
-    const episodeProgress = useMemo(() => getWatchProgress()[String(releaseId)] ?? {}, [releaseId]);
+    const { episodeProgress, episodeDurations, continueWatching } = useMemo(() => ({
+        episodeProgress: episodesData.length ? getWatchProgress()[String(releaseId)] ?? {} : {},
+        episodeDurations: episodesData.length ? getWatchDurations()[String(releaseId)] ?? {} : {},
+        continueWatching: episodesData.length ? getContinueWatchingList().find(item => item.animeId === releaseId) : undefined,
+    }), [releaseId, episodesData]);
 
     const resumeTarget = useMemo(() => {
         if (!episodesData.length || Object.keys(episodeProgress).length === 0) return null;
@@ -896,8 +906,10 @@ export default function DubSelectModal({
 
                             {!isLoading && !loadError && displayedEpisodes.map((episode, index) => {
                                 const savedTime = episodeProgress[String(episode.position)];
-                                const hasProgress = typeof savedTime === 'number' && savedTime > 0;
-                                const isFullWatched = savedTime === -1 || episode.is_watched;
+                                const hasProgress = Number.isFinite(savedTime) && savedTime > 0;
+                                const duration = episodeDurations[String(episode.position)]
+                                    ?? (continueWatching?.episodeNumber === episode.position ? continueWatching.duration : undefined);
+                                const percent = getEpisodeProgressPercent(savedTime, duration, episode.is_watched);
                                 const isFocused = index === activeFocusedIndex;
                                 const hasQuery = searchQuery.trim().length > 0;
                                 const isMatching = !hasQuery || matchingIndices.has(index);
@@ -908,6 +920,7 @@ export default function DubSelectModal({
                                         id={`episode-row-${releaseId}-${episode.position}`}
                                         key={`episode-${episode.position}`}
                                         className={`${styles['episode-row']} ${isFocused ? styles['episode-focused'] : ''} ${hasQuery && isMatching ? styles['dota-matched'] : ''} ${hasQuery && !isMatching ? styles['dota-dimmed'] : ''} ${isPrimaryMatch ? styles['dota-primary-match'] : ''}`}
+                                        style={{ '--episode-progress': `${percent ?? 0}%` } as CSSProperties}
                                     >
                                         <button
                                             ref={hasProgress ? activeEpisodeRef : null}
@@ -919,18 +932,14 @@ export default function DubSelectModal({
                                             disabled={isSelecting}
                                             onClick={() => void selectEpisode(episode, true).catch(error => console.error(error))}
                                         >
-                                            <h3>{highlightMatch(episode.name, searchQuery)}</h3>
-                                            <div className={styles['episode-meta']}>
-                                                {isFullWatched && !hasProgress ? (
-                                                    <span className={styles['episode-progress']}>
-                                                        {t('dubSelect.watchedFull')}
-                                                    </span>
-                                                ) : hasProgress ? (
-                                                    <span className={styles['episode-progress']}>
-                                                        {t('dubSelect.watchedUntil')} {formatProgressTime(savedTime)}
-                                                    </span>
-                                                ) : null}
-                                            </div>
+                                            <h3 title={episode.name}>{highlightMatch(episode.name, searchQuery)}</h3>
+                                            {(hasProgress || percent === 100) && (
+                                                <span className={styles['episode-progress']}>
+                                                    {percent === 100
+                                                        ? t('dubSelect.watchedFull')
+                                                        : `${t('dubSelect.watchedUntil')} ${formatProgressTime(Math.floor(savedTime))}`}
+                                                </span>
+                                            )}
                                         </button>
                                         {episode.is_watched && (
                                             <button

@@ -1,3 +1,4 @@
+import { getCorsProxyUrl } from '../../src/shared/proxy';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { useApi } from '../../src/shared/apiClient';
 import { apiPostForm } from '../../src/shared/apiClient';
@@ -81,7 +82,7 @@ it('uses the native artwork image multipart field and supports aborting form req
     expect(call[0]).toBe('/channel/cover/upload/7'); expect(call[1].get('image')).toBe(file); expect(call[2]).toEqual({ signal: abort });
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ code: 0 }) }); vi.stubGlobal('fetch', fetch);
     await apiPostForm('/channel/avatar/upload/7', 'account-token', new FormData(), { signal: abort });
-    expect(fetch).toHaveBeenCalledWith('https://api-s.anixsekai.com/channel/avatar/upload/7?token=account-token', expect.objectContaining({ signal: abort, method: 'POST' }));
+    expect(fetch).toHaveBeenCalledWith(getCorsProxyUrl('https://api-s.anixsekai.com/channel/avatar/upload/7?token=account-token'), expect.objectContaining({ signal: abort, method: 'POST' }));
 });
 it('resolves native link metadata without forwarding account credentials or trusting URL hosts', async () => {
     const api = mock(), fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: 1, title: 'Video', hash: 'embed-hash' }) }); vi.stubGlobal('fetch', fetch);

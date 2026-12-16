@@ -3,7 +3,6 @@ import { getRoomAttachment } from '../watchRoom';
 import { useUser } from '../contexts/userContext';
 
 const activeAllocatedUrls = new Set<string>();
-const roomAllocatedUrls = new Map<string, Set<string>>();
 
 function revokeAllocatedUrl(url: string | null | undefined): void {
     if (!url) return;
@@ -13,22 +12,6 @@ function revokeAllocatedUrl(url: string | null | undefined): void {
         // Ignore
     }
     activeAllocatedUrls.delete(url);
-    for (const [room, set] of roomAllocatedUrls) {
-        set.delete(url);
-        if (!set.size) roomAllocatedUrls.delete(room);
-    }
-}
-
-function registerAllocatedUrl(url: string, roomId?: string): void {
-    activeAllocatedUrls.add(url);
-    if (roomId) {
-        let set = roomAllocatedUrls.get(roomId);
-        if (!set) {
-            set = new Set();
-            roomAllocatedUrls.set(roomId, set);
-        }
-        set.add(url);
-    }
 }
 
 export function clearAllAttachmentBlobs(): void {
@@ -40,22 +23,6 @@ export function clearAllAttachmentBlobs(): void {
         }
     }
     activeAllocatedUrls.clear();
-    roomAllocatedUrls.clear();
-}
-
-export function clearRoomAttachmentBlobs(roomId: string): void {
-    const set = roomAllocatedUrls.get(roomId);
-    if (set) {
-        for (const url of Array.from(set)) {
-            try {
-                URL.revokeObjectURL(url);
-            } catch {
-                // Ignore
-            }
-            activeAllocatedUrls.delete(url);
-        }
-        roomAllocatedUrls.delete(roomId);
-    }
 }
 
 export function useAttachmentBlob(
@@ -90,7 +57,7 @@ export function useAttachmentBlob(
             const blob = await getRoomAttachment(roomId, attachmentId, signal);
             if (signal?.aborted) return;
             const newUrl = URL.createObjectURL(blob);
-            registerAllocatedUrl(newUrl, roomId);
+            activeAllocatedUrls.add(newUrl);
 
             if (currentUrlRef.current && currentUrlRef.current !== newUrl) {
                 revokeAllocatedUrl(currentUrlRef.current);

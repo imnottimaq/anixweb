@@ -436,7 +436,7 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
 
         const isEnded = video.ended;
         const time = isEnded ? -1 : Math.floor(video.currentTime);
-        saveWatchProgress(animeId, episodeKey, time);
+        saveWatchProgress(animeId, episodeKey, time, Math.floor(video.duration));
         saveContinueWatchingItem({
             animeId,
             title: animeName,

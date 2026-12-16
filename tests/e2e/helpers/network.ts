@@ -1,3 +1,16 @@
+import { upstreamUrl } from '../../helpers/upstreamUrl';
+export { upstreamUrl };
+
+export function anixartApiRoute(path: string) {
+  const pattern = path.split(/(\*\*|\*)/g).map(part => {
+    if (part === '**') return '.*';
+    if (part === '*') return '[^/]*';
+    return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }).join('');
+  const target = new RegExp(`^https://api-s\\.anixsekai\\.com${pattern}$`);
+  return (url: URL) => url.href !== upstreamUrl(url) && target.test(upstreamUrl(url));
+}
+
 import type { Page, Route } from '@playwright/test';
 import {
   mockProfile,
@@ -21,7 +34,7 @@ export async function setupDeterministicNetwork(page: Page, options: {
 } = {}) {
   // Catch-all route to prevent external leaks while allowing local dev server
   await page.route('**/*', async (route: Route) => {
-    const url = route.request().url();
+    const url = upstreamUrl(route.request().url());
 
     // Allow local vite dev server and internal URLs
     if (
@@ -36,7 +49,7 @@ export async function setupDeterministicNetwork(page: Page, options: {
     // Fulfill image requests with transparent PNG
     if (
       /\.(jpg|jpeg|png|gif|webp|svg)(\?.*)?$/i.test(url) ||
-      url.includes('/avatar') ||
+      (url.includes('/avatar') && !url.startsWith('https://api-s.anixsekai.com/')) ||
       url.includes('images.example.com')
     ) {
       return route.fulfill({

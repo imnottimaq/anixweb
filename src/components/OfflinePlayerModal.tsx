@@ -93,7 +93,7 @@ export default function OfflinePlayerModal({ episode, onClose }: OfflinePlayerMo
         setCurrentTime(video.currentTime);
 
         if (video.duration > 0 && video.currentTime > 5) {
-            saveWatchProgress(episode.releaseId, String(episode.episodeNumber), video.currentTime);
+            saveWatchProgress(episode.releaseId, String(episode.episodeNumber), video.currentTime, Math.floor(video.duration));
             saveContinueWatchingItem({
                 animeId: episode.releaseId,
                 title: episode.releaseTitle,

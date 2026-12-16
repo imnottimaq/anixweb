@@ -1,3 +1,4 @@
+import { upstreamUrl } from '../helpers/upstreamUrl';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import AnimeListTransfer from '../../src/components/AnimeListTransfer';
@@ -46,7 +47,8 @@ describe('AnimeListTransfer Component', () => {
             JSON.stringify({ id: 10, login: 'TesterOtaku' })
         );
 
-        const mockFetch = vi.fn().mockImplementation((url: string) => {
+        const mockFetch = vi.fn().mockImplementation((request: string) => {
+            const url = upstreamUrl(request);
             if (url.includes('/export/bookmarks')) {
                 return Promise.resolve({
                     ok: true,
@@ -112,7 +114,8 @@ describe('AnimeListTransfer Component', () => {
             JSON.stringify({ id: 10, login: 'TesterOtaku' })
         );
 
-        const mockFetch = vi.fn().mockImplementation((url: string) => {
+        const mockFetch = vi.fn().mockImplementation((request: string) => {
+            const url = upstreamUrl(request);
             if (url.includes('/search/releases/0')) {
                 return Promise.resolve({
                     ok: true,
@@ -211,7 +214,8 @@ describe('AnimeListTransfer Component', () => {
         );
 
         const apiCalls: string[] = [];
-        const mockFetch = vi.fn().mockImplementation((url: string) => {
+        const mockFetch = vi.fn().mockImplementation((request: string) => {
+            const url = upstreamUrl(request);
             apiCalls.push(url);
             if (url.includes('/release/101')) {
                 return Promise.resolve({
@@ -300,7 +304,8 @@ describe('AnimeListTransfer Component', () => {
             JSON.stringify({ id: 10, login: 'TesterOtaku' })
         );
 
-        const mockFetch = vi.fn().mockImplementation((url: string) => {
+        const mockFetch = vi.fn().mockImplementation((request: string) => {
+            const url = upstreamUrl(request);
             if (url.includes('/search/releases/0')) {
                 return Promise.resolve({
                     ok: true,
@@ -361,7 +366,8 @@ describe('AnimeListTransfer Component', () => {
             JSON.stringify({ id: 10, login: 'TesterOtaku' })
         );
 
-        const mockFetch = vi.fn().mockImplementation((url: string) => {
+        const mockFetch = vi.fn().mockImplementation((request: string) => {
+            const url = upstreamUrl(request);
             if (url.includes('/search/releases/0')) {
                 return Promise.resolve({
                     ok: true,
@@ -423,7 +429,8 @@ describe('AnimeListTransfer Component', () => {
             JSON.stringify({ id: 10, login: 'TesterOtaku' })
         );
 
-        const mockFetch = vi.fn().mockImplementation((url: string) => {
+        const mockFetch = vi.fn().mockImplementation((request: string) => {
+            const url = upstreamUrl(request);
             if (url.includes('/export/bookmarks')) {
                 return Promise.resolve({
                     ok: true,

@@ -359,7 +359,7 @@
 .dota-primary-match,
 .episode-row.dota-primary-match {
     border-color: var(--accent-color) !important;
-    background: color-mix(in srgb, var(--accent-color) 18%, var(--surface-card)) !important;
+    background-color: color-mix(in srgb, var(--accent-color) 18%, var(--surface-card)) !important;
     box-shadow: 0 0 22px -2px color-mix(in srgb, var(--accent-color) 60%, transparent), inset 0 0 0 1.5px var(--accent-color) !important;
     transform: scale(1.02) translateX(4px);
     z-index: 2;
@@ -387,9 +387,10 @@
 }
 
 .episodes {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 8px;
     min-height: 0;
     margin-top: 10px;
     overflow-y: auto;
@@ -399,15 +400,21 @@
 .episode-row {
     display: flex;
     align-items: center;
-    min-height: 42px;
+    min-width: 0;
+    min-height: 58px;
     border-radius: var(--radius-control);
-    background: color-mix(in srgb, var(--surface-card) 60%, transparent);
+    background-color: var(--surface-card);
+    background-image: linear-gradient(
+        to right,
+        color-mix(in srgb, var(--accent-color) 38%, transparent) var(--episode-progress, 0%),
+        transparent var(--episode-progress, 0%)
+    );
     border: 1px solid var(--surface-border-subtle);
     transition: background-color var(--motion-fast), border-color var(--motion-fast);
 }
 
 .episode-row:hover {
-    background: var(--surface-raised);
+    background-color: var(--surface-raised);
     border-color: color-mix(in srgb, var(--accent-color) 40%, var(--border-color));
 }
 
@@ -431,6 +438,10 @@ button.seen {
 
 button.episode {
     flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
     min-width: 0;
     padding: 8px 12px;
     text-align: left;
@@ -443,6 +454,7 @@ button.episode:focus-visible {
 }
 
 .episode h3 {
+    max-width: 100%;
     text-align: left;
     margin: 0;
     font-size: 0.9rem;
@@ -453,22 +465,14 @@ button.episode:focus-visible {
     white-space: nowrap;
 }
 
-.episode-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-    padding-left: 8px;
-}
-
 .episode-progress {
-    color: var(--text-secondary);
+    color: var(--text-color);
     font-size: 0.78rem;
     font-weight: 600;
     white-space: nowrap;
-    background: color-mix(in srgb, var(--text-color) 8%, transparent);
-    padding: 3px 8px;
-    border-radius: 4px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 button.seen {
@@ -494,6 +498,7 @@ button.seen img {
 }
 
 .state-container {
+    grid-column: 1 / -1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -590,11 +595,8 @@ button.seen img {
 }
 
 @media (max-width: 540px) {
-    button.episode { align-items: flex-start; flex-direction: column; gap: 4px; }
-    .episode h3 { max-width: 100%; }
-    .episode-meta { margin-left: 0; padding-left: 0; }
-    .episode-meta:empty { display: none; }
-    button.seen { min-width: 40px; min-height: 40px; justify-content: center; }
+    button.episode { padding-inline: 8px; }
+    button.seen { min-width: 36px; justify-content: center; padding-inline: 6px; }
 }
 
 [data-compact="true"] .modal {
@@ -624,7 +626,7 @@ button.seen img {
     }
 
     [data-compact="true"] .episode-row {
-        min-height: 34px;
+        min-height: 48px;
     }
 
     [data-compact="true"] button.episode {

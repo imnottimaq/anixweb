@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { mockAnime1 } from './fixtures/mockData';
 
@@ -8,9 +8,9 @@ test('Recommendations use the native request and can retry independently', async
     await seedStorageState(page, { isLoggedIn: true });
     let attempts = 0;
     let otherRequests = 0;
-    await page.route('https://api-s.anixsekai.com/discover/**', async route => {
+    await page.route(anixartApiRoute('/discover/**'), async route => {
         const request = route.request();
-        const url = new URL(request.url());
+        const url = new URL(upstreamUrl(request.url()));
         expect(request.method()).toBe('POST');
         if (url.pathname.startsWith('/discover/recommendations/')) {
             expect(url.pathname).toBe('/discover/recommendations/-1');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApi } from '../shared/apiClient';
+import { getApiUrl, getCorsApiUrl, useApi } from '../shared/apiClient';
 import { useUser } from '../shared/contexts/userContext';
 import type { Profile } from '../shared/types/api';
 import RemoteImage from '../components/RemoteImage';
@@ -96,34 +96,24 @@ async function convertAvatarToJpeg(file: File): Promise<File> {
 }
 
 async function postAnonymousForm(path: string, values: Record<string, string>): Promise<CodeResponse> {
-    const targetUrl = new URL(path, 'https://api-s.anixsekai.com').toString();
-    const send = async (url: string) => {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams(values),
-        });
-        const data = await response.json() as CodeResponse;
-        if (!response.ok || data.code !== 0) throw new Error('Request failed');
-        return data;
-    };
-
-    try {
-        return await send(targetUrl);
-    } catch {
-        return send(getAgentProxyUrl(targetUrl));
-    }
+    const response = await fetch(getCorsApiUrl(path), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(values),
+    });
+    const data = await response.json() as CodeResponse;
+    if (!response.ok || data.code !== 0) throw new Error('Request failed');
+    return data;
 }
 
 async function uploadAvatarRequest(file: File, token: string): Promise<AvatarEditResponse> {
-    const targetUrl = new URL('https://api-s.anixsekai.com/profile/preference/avatar/edit');
-    targetUrl.searchParams.set('token', token);
+    const targetUrl = getApiUrl('/profile/preference/avatar/edit', token);
 
     const formData = new FormData();
     formData.append('image', file, file.name);
     formData.append('name', 'image');
 
-    const proxyUrl = getAgentProxyUrl(targetUrl.toString());
+    const proxyUrl = getAgentProxyUrl(targetUrl);
     const response = await fetch(proxyUrl, { method: 'POST', body: formData });
     if (!response.ok) throw new Error(`Avatar upload failed: ${response.status}`);
     const data = await response.json() as AvatarEditResponse;

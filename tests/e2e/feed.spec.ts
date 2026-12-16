@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { defaultAppSettings } from '../../src/shared/types/settings';
 import { feedArticle, feedChannel, feedComment, feedPage } from '../fixtures/feed';
@@ -15,8 +15,8 @@ async function setup(page: Page, options: { loggedIn?: boolean; theme?: 'dark' |
     await page.route('https://images.example.com/feed-*', route => route.fulfill({ contentType: 'image/jpeg', body: artwork }));
     const requests: { path: string; method: string }[] = [];
     let failed = false;
-    await page.route('https://api-s.anixsekai.com/**', async route => {
-        const url = new URL(route.request().url());
+    await page.route(anixartApiRoute('/**'), async route => {
+        const url = new URL(upstreamUrl(route.request().url()));
         const path = url.pathname;
         let body: unknown;
         if (path.startsWith('/feed/latest/all/')) {
@@ -73,8 +73,8 @@ test('reposts show the original content separately and open the original post', 
     await setup(page);
     const repost = { ...feedArticle, id: 42, channel: { ...feedChannel, id: 8, title: 'My journal' },
         payload: { blocks: [{ type: 'paragraph', data: { text: 'My comment on this post' } }] }, repost_article: feedArticle };
-    await page.route('**/feed/latest/all/0?*', route => route.fulfill({ json: feedPage([repost]) }));
-    await page.route('**/article/42?*', route => route.fulfill({ json: { code: 0, article: repost } }));
+    await page.route(anixartApiRoute('/feed/latest/all/0?*'), route => route.fulfill({ json: feedPage([repost]) }));
+    await page.route(anixartApiRoute('/article/42?*'), route => route.fulfill({ json: { code: 0, article: repost } }));
     await page.goto('/feed');
     const original = page.getByRole('region', { name: 'Original post', exact: true });
     await expect(page.getByText('My comment on this post')).toBeVisible();
@@ -107,11 +107,11 @@ test('reposts show the original content separately and open the original post', 
 for (const { level, required, blocked } of [{ level: 1, required: 3, blocked: true }, { level: 3, required: 3, blocked: false }, { level: 3, required: 4, blocked: true }]) {
     test(`posting reputation notice follows server levels ${level}/${required}`, async ({ page }) => {
         await setup(page);
-        await page.route('**/channel/editor/available/all?*', route => route.fulfill({ json: { code: 0, channels: [] } }));
-        await page.route('**/profile/info?*', route => route.fulfill({ json: { code: 0, rating_score: level } }));
-        await page.route('**/config/toggles?*', route => route.fulfill({ json: { min_blog_create_rating_score: required, staticDomain: 'anixmirai.com' } }));
+        await page.route(anixartApiRoute('/channel/editor/available/all?*'), route => route.fulfill({ json: { code: 0, channels: [] } }));
+        await page.route(anixartApiRoute('/profile/info?*'), route => route.fulfill({ json: { code: 0, rating_score: level } }));
+        await page.route(anixartApiRoute('/config/toggles?*'), route => route.fulfill({ json: { min_blog_create_rating_score: required, staticDomain: 'anixmirai.com' } }));
         const writes: string[] = [];
-        page.on('request', request => { if (/\/article\/(create|edit)\//.test(request.url())) writes.push(request.url()); });
+        page.on('request', request => { if (/\/article\/(create|edit)\//.test(upstreamUrl(request.url()))) writes.push(upstreamUrl(request.url())); });
         await page.goto('/feed?tab=my&date=2');
         await page.getByRole('link', { name: 'Write a post', exact: true }).click();
         if (blocked) {
@@ -148,7 +148,7 @@ for (const { level, required, blocked } of [{ level: 1, required: 3, blocked: tr
 
 test('existing channel publishing permissions are not blocked by the personal blog reputation gate', async ({ page }) => {
     await setup(page);
-    await page.route('**/channel/editor/available/all?*', route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
+    await page.route(anixartApiRoute('/channel/editor/available/all?*'), route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
     await page.goto('/feed/compose?channel=7');
     await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -157,9 +157,9 @@ test('existing channel publishing permissions are not blocked by the personal bl
 for (const response of ['empty', 'unavailable'] as const) {
     test(`posting reputation notice handles ${response} native config responses`, async ({ page }) => {
         await setup(page);
-        await page.route('**/channel/editor/available/all?*', route => route.fulfill({ json: { code: 0, channels: [] } }));
-        await page.route('**/profile/info?*', route => route.fulfill({ json: { code: 0, rating_score: 1 } }));
-        await page.route('**/config/toggles?*', route => route.fulfill(response === 'empty'
+        await page.route(anixartApiRoute('/channel/editor/available/all?*'), route => route.fulfill({ json: { code: 0, channels: [] } }));
+        await page.route(anixartApiRoute('/profile/info?*'), route => route.fulfill({ json: { code: 0, rating_score: 1 } }));
+        await page.route(anixartApiRoute('/config/toggles?*'), route => route.fulfill(response === 'empty'
             ? { status: 200, body: '' } : { status: 503, body: '' }));
         await page.goto('/feed/compose');
         const notice = page.getByRole('dialog', { name: 'Profile features' });
@@ -247,7 +247,7 @@ test('loads posts for an account with subscriptions', async ({ page }) => {
 
 test('returns to the same paginated feed and scroll position after reading a post', async ({ page }) => {
     const requests = await setup(page);
-    await page.route('https://api-s.anixsekai.com/article/42*', route => route.fulfill({ json: { code: 0, article: { ...feedArticle, id: 42 } } }));
+    await page.route(anixartApiRoute('/article/42*'), route => route.fulfill({ json: { code: 0, article: { ...feedArticle, id: 42 } } }));
     await page.goto('/feed');
     await page.getByRole('button', { name: 'Load more', exact: true }).click();
     const read = page.getByRole('link', { name: 'Read post', exact: true }).nth(1);
@@ -340,9 +340,9 @@ test('returns to the previous personal feed filters when switching primary tabs'
 
 test('replaces the composer after publishing so Back returns to reading', async ({ page }) => {
     await setup(page);
-    await page.route('https://api-s.anixsekai.com/channel/editor/available/all*', route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
-    await page.route('https://api-s.anixsekai.com/channel/7/editor/available*', route => route.fulfill({ json: { code: 0 } }));
-    await page.route('https://api-s.anixsekai.com/article/create/7*', route => route.fulfill({ json: { code: 0, article: feedArticle } }));
+    await page.route(anixartApiRoute('/channel/editor/available/all*'), route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
+    await page.route(anixartApiRoute('/channel/7/editor/available*'), route => route.fulfill({ json: { code: 0 } }));
+    await page.route(anixartApiRoute('/article/create/7*'), route => route.fulfill({ json: { code: 0, article: feedArticle } }));
     await page.goto('/feed');
     await page.getByRole('link', { name: 'Write a post', exact: true }).click();
     await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Navigation check');
@@ -356,7 +356,7 @@ test('replaces the composer after publishing so Back returns to reading', async 
 
 test('keeps the unsaved post when returning from feed search', async ({ page }) => {
     await setup(page);
-    await page.route('https://api-s.anixsekai.com/channel/editor/available/all*', route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
+    await page.route(anixartApiRoute('/channel/editor/available/all*'), route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
     await page.goto('/feed/compose');
     await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Keep my unsaved post');
     await page.getByRole('checkbox', { name: 'Show my name as author', exact: true }).uncheck();
@@ -373,7 +373,7 @@ test('ignores an old search response after navigating to another query', async (
     const oldPending = new Promise<void>(resolve => { releaseOld = resolve; });
     let oldStarted: (() => void) | undefined;
     const started = new Promise<void>(resolve => { oldStarted = resolve; });
-    await page.route('https://api-s.anixsekai.com/search/feed/0*', async route => {
+    await page.route(anixartApiRoute('/search/feed/0*'), async route => {
         const query = route.request().postDataJSON().query as string;
         if (query === 'old') { oldStarted?.(); await oldPending; }
         await route.fulfill({ json: { code: 0, channels: feedPage([]), blogs: feedPage([]), articles: feedPage([{
@@ -404,8 +404,8 @@ test('subscribes and mutes channels and recovers from a failed vote without opti
     await setup(page);
     const writes: string[] = [];
     let fail = true;
-    await page.route('https://api-s.anixsekai.com/**', async route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/**'), async route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         if (/^\/channel\/(subscribe|unsubscribe|mute|unmute)\/7$/.test(path)) {
             expect(route.request().method()).toBe('POST'); writes.push(path);
             return route.fulfill({ json: { code: 0 } });
@@ -439,8 +439,8 @@ test('posts spoiler comments and replies with native reply metadata', async ({ p
     await setup(page);
     let added: typeof feedComment | undefined;
     const bodies: unknown[] = [];
-    await page.route('https://api-s.anixsekai.com/article/comment/**', async route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/article/comment/**'), async route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         if (path === '/article/comment/add/41') {
             const body = route.request().postDataJSON(); bodies.push(body);
             added = { ...feedComment, id: 88, message: body.message, is_spoiler: body.spoiler, reply_count: 0 };
@@ -469,8 +469,8 @@ test('publishes and edits posts only after availability succeeds, preserving unk
     const saved: { path: string; body: Record<string, unknown> }[] = [];
     const original = { ...feedArticle, channel: { ...feedChannel, is_creator: true }, is_signed: false,
         payload: { blocks: [{ id: 'custom', type: 'quote', data: { text: 'Keep this quotation', caption: 'Source' } }, { id: 'paragraph', type: 'paragraph', data: { text: 'Original text' } }] } };
-    await page.route('https://api-s.anixsekai.com/**', async route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/**'), async route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         if (path === '/channel/editor/available/all') return route.fulfill({ json: { code: 0, channels: [feedChannel] } });
         if (path === '/article/41') return route.fulfill({ json: { code: 0, article: original } });
         if (path === '/channel/7/editor/available') return route.fulfill({ json: { code: 0 } });
@@ -500,7 +500,7 @@ test('channel creation preserves form data on API rejection and creates a channe
     await setup(page);
     let fail = true;
     let body: unknown;
-    await page.route('https://api-s.anixsekai.com/channel/create*', route => {
+    await page.route(anixartApiRoute('/channel/create*'), route => {
         body = route.request().postDataJSON();
         if (fail) { fail = false; return route.fulfill({ json: { code: 403 } }); }
         return route.fulfill({ json: { code: 0, channel: feedChannel } });
@@ -520,8 +520,8 @@ test('edits and deletes owned comments with confirmation, and reports a post', a
     await setup(page);
     let message = 'My original comment', removed = false;
     const actions: string[] = [];
-    await page.route('https://api-s.anixsekai.com/**', async route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/**'), async route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         if (path === '/article/comment/all/41/0') return route.fulfill({ json: feedPage(removed ? [] : [{ ...feedComment, profile: { id: 1, login: 'Me' }, message }]) });
         if (path === '/article/comment/edit/81') { message = route.request().postDataJSON().message; actions.push(path); return route.fulfill({ json: { code: 0 } }); }
         if (path === '/article/comment/delete/81') { removed = true; actions.push(path); return route.fulfill({ json: { code: 0 } }); }
@@ -553,8 +553,8 @@ test('edits and deletes owned comments with confirmation, and reports a post', a
 test('reviews suggested posts and uses the native publish endpoint', async ({ page }) => {
     await setup(page);
     let published = false;
-    await page.route('https://api-s.anixsekai.com/**', async route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/**'), async route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         if (path === '/channel/editor/available/all') return route.fulfill({ json: { code: 0, channels: [feedChannel] } });
         if (path === '/article/suggestion/all/0') {
             expect(route.request().postDataJSON()).toEqual({ channel_id: 7 });
@@ -573,7 +573,7 @@ test('reviews suggested posts and uses the native publish endpoint', async ({ pa
 
 test('respects disabled comments and rejects invalid editor routes before making feed requests', async ({ page }) => {
     const requests = await setup(page);
-    await page.route('https://api-s.anixsekai.com/article/41*', route => route.fulfill({ json: { code: 0, article: { ...feedArticle, channel: { ...feedChannel, is_commenting_enabled: false } } } }));
+    await page.route(anixartApiRoute('/article/41*'), route => route.fulfill({ json: { code: 0, article: { ...feedArticle, channel: { ...feedChannel, is_commenting_enabled: false } } } }));
     await page.goto('/feed/post/41');
     await expect(page.getByText('Comments are disabled for this channel.')).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Write a comment', exact: true })).toHaveCount(0);
@@ -586,8 +586,8 @@ test('respects disabled comments and rejects invalid editor routes before making
 
 test('paginates channel search independently and opens hashtag searches', async ({ page }) => {
     await setup(page);
-    await page.route('https://api-s.anixsekai.com/search/**', route => {
-        const path = new URL(route.request().url()).pathname;
+    await page.route(anixartApiRoute('/search/**'), route => {
+        const path = new URL(upstreamUrl(route.request().url())).pathname;
         if (path === '/search/feed/0') return route.fulfill({ json: { code: 0, articles: feedPage([]), channels: feedPage([feedChannel], 2), blogs: feedPage([]), tags: feedPage(['anime']) } });
         if (path === '/search/channels/1') {
             expect(route.request().postDataJSON()).toEqual({ query: 'studio', searchBy: 0, is_blog: false, is_subscribed: null });
@@ -605,8 +605,8 @@ test('paginates channel search independently and opens hashtag searches', async 
 test('pins and deletes owned posts through a confirmation dialog', async ({ page }) => {
     await setup(page);
     let deleted = false;
-    await page.route('https://api-s.anixsekai.com/**', route => {
-        const url = new URL(route.request().url());
+    await page.route(anixartApiRoute('/**'), route => {
+        const url = new URL(upstreamUrl(route.request().url()));
         if (url.pathname === '/article/41') return route.fulfill({ json: { code: 0, article: { ...feedArticle, channel: { ...feedChannel, is_creator: true } } } });
         if (url.pathname === '/article/edit/pinned/41') { expect(url.searchParams.get('is_pinned')).toBe('true'); return route.fulfill({ json: { code: 0 } }); }
         if (url.pathname === '/article/delete/41') { expect(route.request().method()).toBe('POST'); deleted = true; return route.fulfill({ json: { code: 0 } }); }
@@ -642,7 +642,7 @@ for (const theme of ['dark', 'light'] as const) {
         await page.setViewportSize({ width: 1440, height: 1000 });
         await page.screenshot({ path: `test-results/feed-desktop-${theme}.png`, fullPage: true, animations: 'disabled' });
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.route('https://api-s.anixsekai.com/channel/editor/available/all*', route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
+        await page.route(anixartApiRoute('/channel/editor/available/all*'), route => route.fulfill({ json: { code: 0, channels: [feedChannel] } }));
         await page.goto('/feed/compose');
         await page.getByRole('textbox', { name: 'Text', exact: true }).fill('A new episode\nA second line');
         await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('A new episode\nA second line');

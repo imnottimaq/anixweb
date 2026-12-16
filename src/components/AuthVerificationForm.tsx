@@ -1,3 +1,4 @@
+import { getCorsApiUrl } from '../shared/apiClient';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useUser } from '../shared/contexts/userContext';
@@ -37,7 +38,7 @@ export default function AuthVerificationForm({ mode }: { mode: 'register' | 'rec
             const path = register ? verify ? '/auth/verify' : '/auth/signUp' : verify ? '/auth/restore/verify' : '/auth/restore';
             const credentials: Record<string, string> = register ? { login: username.trim(), email: email.trim(), password } : { data: username.trim(), ...(verify ? { password } : {}) };
             const body = new URLSearchParams({ ...credentials, ...(verify ? { hash, code: code.trim() } : {}) });
-            const response = await fetch(`https://api-s.anixsekai.com${path}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: controller.signal });
+            const response = await fetch(getCorsApiUrl(path), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: controller.signal });
             if (!response.ok) throw new Error('Request failed');
             const data = await response.json() as { code: number; hash?: string; profileToken?: { token: string; id: number } };
             if (data.code !== 0) throw new Error('Request rejected');

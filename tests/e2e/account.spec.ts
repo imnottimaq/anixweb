@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { mockProfile } from './fixtures/mockData';
 
@@ -28,7 +28,7 @@ test('Opening account directly without a session opens login', async ({ page }) 
 test('Account navigation still opens the profile for signed-in users', async ({ page }) => {
     await setupDeterministicNetwork(page, { isLoggedIn: true });
     await seedStorageState(page, { isLoggedIn: true });
-    await page.route(`**/profile/${mockProfile.id}?*`, route => route.fulfill({
+    await page.route(anixartApiRoute(`/profile/${mockProfile.id}?*`), route => route.fulfill({
         json: { code: 0, profile: mockProfile, is_my_profile: true },
     }));
     await page.goto('/');
@@ -40,7 +40,7 @@ test('Account navigation still opens the profile for signed-in users', async ({ 
 test('A stale token returning a public profile opens login and clears the stale session', async ({ page }) => {
     await setupDeterministicNetwork(page, { isLoggedIn: true });
     await seedStorageState(page, { isLoggedIn: true });
-    await page.route(`**/profile/${mockProfile.id}?*`, route => route.fulfill({
+    await page.route(anixartApiRoute(`/profile/${mockProfile.id}?*`), route => route.fulfill({
         json: { code: 0, profile: mockProfile, is_my_profile: false },
     }));
     await page.goto('/');
@@ -57,7 +57,7 @@ for (const status of [200, 401]) {
     test(`Rejected session (${status}) opens login`, async ({ page }) => {
         await setupDeterministicNetwork(page, { isLoggedIn: true });
         await seedStorageState(page, { isLoggedIn: true });
-        await page.route(`**/profile/${mockProfile.id}?*`, route => route.fulfill({ status, json: { code: 401 } }));
+        await page.route(anixartApiRoute(`/profile/${mockProfile.id}?*`), route => route.fulfill({ status, json: { code: 401 } }));
         await page.goto('/account');
         await expect(page).toHaveURL(/\/account\/login$/);
         await expect(page.locator('input[type="password"]')).toBeVisible();
@@ -67,7 +67,7 @@ for (const status of [200, 401]) {
 test('A temporary API outage preserves the session', async ({ page }) => {
     await setupDeterministicNetwork(page, { isLoggedIn: true });
     await seedStorageState(page, { isLoggedIn: true });
-    await page.route(`**/profile/${mockProfile.id}?*`, route => route.fulfill({ status: 503, json: {} }));
+    await page.route(anixartApiRoute(`/profile/${mockProfile.id}?*`), route => route.fulfill({ status: 503, json: {} }));
     await page.goto('/account');
     await expect(page.getByRole('alert').getByRole('button')).toBeVisible();
     await expect(page).toHaveURL(/\/account$/);
@@ -77,7 +77,7 @@ test('A temporary API outage preserves the session', async ({ page }) => {
 test('Viewing another public profile preserves the session', async ({ page }) => {
     await setupDeterministicNetwork(page, { isLoggedIn: true });
     await seedStorageState(page, { isLoggedIn: true });
-    await page.route('**/profile/2?*', route => route.fulfill({
+    await page.route(anixartApiRoute('/profile/2?*'), route => route.fulfill({
         json: { code: 0, profile: { ...mockProfile, id: 2 }, is_my_profile: false },
     }));
     await page.goto('/account/2');

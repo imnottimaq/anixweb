@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    clearWatchProgress,
     getContinueWatchingList,
+    getWatchDurations,
+    getWatchProgress,
+    saveWatchProgress,
     saveContinueWatchingItem,
     removeContinueWatchingItem,
 } from '../src/shared/watchProgress.ts';
@@ -15,6 +19,18 @@ function createMockStorage() {
         clear: () => { store = {}; },
     };
 }
+
+test('episode durations stay separate from saved resume times and clear with the episode', () => {
+    globalThis.localStorage = createMockStorage();
+    saveWatchProgress(101, '1', 600, 1200);
+    saveWatchProgress(101, '2', 350, 1400);
+    saveWatchProgress(101, '1', 700, Infinity);
+    assert.deepEqual(getWatchProgress(), { 101: { 1: 700, 2: 350 } });
+    assert.deepEqual(getWatchDurations(), { 101: { 1: 1200, 2: 1400 } });
+    clearWatchProgress(101, '1');
+    assert.deepEqual(getWatchProgress(), { 101: { 2: 350 } });
+    assert.deepEqual(getWatchDurations(), { 101: { 2: 1400 } });
+});
 
 test('continue watching: save, retrieve, update, and remove items', () => {
     const mock = createMockStorage();

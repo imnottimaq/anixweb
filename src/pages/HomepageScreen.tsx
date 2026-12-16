@@ -1,3 +1,4 @@
+import { getCorsApiUrl } from '../shared/apiClient';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AnimeCard from '../components/AnimeCard';
@@ -452,7 +453,7 @@ export default function HomepageScreen() {
 }
 
 async function GetReleasesByPage(page: number, token: string, filter: Filter) {
-    const url = `https://api-s.anixsekai.com/filter/${page}?extended_mode=true&token=${token}`;
+    const url = getCorsApiUrl(`/filter/${page}?extended_mode=true&token=`, token);
     let body = '';
 
     for (let attempt = 0; attempt < 2; attempt += 1) {

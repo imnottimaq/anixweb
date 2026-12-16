@@ -2,7 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import { mockAnime1, mockAnime2, mockAnimeDetail, mockProfile, mockDubs, mockSources, mockEpisodes, createPagedResponse } from './fixtures/mockData';
 import { defaultAppSettings } from '../../src/shared/types/settings';
@@ -59,7 +59,7 @@ async function setupApiMocks(page: Page) {
   await page.route(
     /(images\.example\.com|\.(jpe?g|png|webp|gif))(\?.*)?$/i,
     async (route: Route) => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (url.includes('anime101.jpg') || url.includes('/release/101')) {
         return route.fulfill({ status: 200, contentType: 'image/jpeg', body: aotPosterBuffer });
       }
@@ -76,8 +76,8 @@ async function setupApiMocks(page: Page) {
     }
   );
 
-  await page.route('https://api-s.anixsekai.com/**', async (route: Route) => {
-    const url = new URL(route.request().url());
+  await page.route(anixartApiRoute('/**'), async (route: Route) => {
+    const url = new URL(upstreamUrl(route.request().url()));
     const path = url.pathname;
 
     if (path === '/discover/interesting') {

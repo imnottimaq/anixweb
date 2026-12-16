@@ -11,10 +11,6 @@ export const htmlLanguageByLanguage: Record<Language, 'ru' | 'en'> = {
     english: 'en',
 };
 
-export function isLanguage(value: unknown): value is Language {
-    return value === 'russian' || value === 'english';
-}
-
 export function getLocale(language: Language): AppLocale {
     return localeByLanguage[language];
 }

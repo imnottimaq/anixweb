@@ -22,6 +22,8 @@ Anixweb — неофициальный веб-клиент мобильного 
 
 ## Локальная сборка
 
+Запросы к API Anixart идут через Worker `anixweb-server`. Запустите его локально или укажите в `VITE_PROXY_SERVER_URL` адрес развёрнутого Worker, который разрешает запросы с адреса фронтенда.
+
 ```bash
 git clone https://github.com/imnottimaq/anixart-web.git
 cd anixart-web

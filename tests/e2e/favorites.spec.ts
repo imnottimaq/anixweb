@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import {
   mockAnime1,
@@ -14,7 +14,7 @@ test.describe('Favorites and list tabs flow', () => {
     await seedStorageState(page, { onboarded: true, isLoggedIn: false });
     const privateRequests: string[] = [];
     page.on('request', request => {
-      const path = new URL(request.url()).pathname;
+      const path = new URL(upstreamUrl(request.url())).pathname;
       if (/\/(?:favorite|collection|history)\/|\/profile\/list\//.test(path)) privateRequests.push(path);
     });
 
@@ -35,7 +35,7 @@ test.describe('Favorites and list tabs flow', () => {
 
   test('switches between profile list tabs (Watching, Planned, Completed)', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -112,7 +112,7 @@ test.describe('Favorites and list tabs flow', () => {
     let requestedSortParam = '';
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -158,7 +158,7 @@ test.describe('Favorites and list tabs flow', () => {
 
   test('renders empty state when tab has no releases', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -189,7 +189,7 @@ test.describe('Favorites and list tabs flow', () => {
     let failRequests = true;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||

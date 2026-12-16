@@ -1,3 +1,4 @@
+import { upstreamUrl } from '../helpers/upstreamUrl';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -54,7 +55,7 @@ it('refreshes identity only from the matching owned profile', async () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
     await waitFor(() => expect(JSON.parse(localStorage.getItem('user_room_identity')!).login).toBe('VerifiedUser'));
-    expect(String(fetchMock.mock.calls[0][0])).toContain('/profile/42?');
+    expect(upstreamUrl(String(fetchMock.mock.calls[0][0]))).toContain('/profile/42?');
 });
 
 it('distinguishes a required sign-in from an unavailable auth API', () => {

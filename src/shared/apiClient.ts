@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useUser } from './contexts/userContext.ts';
-import { getAgentProxyUrl } from './proxy.ts';
+import { getAgentProxyUrl, getCorsProxyUrl } from './proxy.ts';
 
 const API_URL = 'https://api-s.anixsekai.com';
 
@@ -37,6 +37,10 @@ export function getApiUrl(path: string, token: string) {
     return url.toString();
 }
 
+export function getCorsApiUrl(path: string, token = '') {
+    return getCorsProxyUrl(getApiUrl(path, token));
+}
+
 export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
     const response = await fetch(url, init);
     if (!response.ok) throw new ApiError(response.status);
@@ -47,11 +51,11 @@ export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export async function apiGet<T>(path: string, token: string, init?: RequestInit): Promise<T> {
-    return getJson<T>(getApiUrl(path, token), init);
+    return getJson<T>(getCorsApiUrl(path, token), init);
 }
 
 export async function apiPost<T>(path: string, token: string, body: unknown, headers?: ApiHeaders, init?: PostRequestInit): Promise<T> {
-    return getJson<T>(getApiUrl(path, token), {
+    return getJson<T>(getCorsApiUrl(path, token), {
         ...init,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
@@ -60,7 +64,7 @@ export async function apiPost<T>(path: string, token: string, body: unknown, hea
 }
 
 export async function apiPostForm<T>(path: string, token: string, body: FormData, init?: PostRequestInit): Promise<T> {
-    return getJson<T>(getApiUrl(path, token), {
+    return getJson<T>(getCorsApiUrl(path, token), {
         ...init,
         method: 'POST',
         body,

@@ -168,11 +168,6 @@ export interface AnimeWithSelectedDub extends Anime {
   is_release_type_notifications_enabled: boolean
 }
 
-export interface AllDubbersAPIResponse {
-  code: number,
-  types: Dub[]
-}
-
 export interface PagedResponse<TContent> {
   code: number;
   content: TContent[];
@@ -182,11 +177,6 @@ export interface PagedResponse<TContent> {
 }
 
 export type ReleaseNotificationsPreferencesAPIResponse = PagedResponse<AnimeWithSelectedDub>;
-
-/** @deprecated Используй PagedResponse<T>. */
-export type NotificationsPagedResponse<TNotification> = PagedResponse<TNotification>;
-
-export type AllNotificationsAPIResponse = NotificationsPagedResponse<AnixartNotification>;
 
 export type NotificationProfile = Pick<Profile, 'id' | 'login' | 'avatar'>;
 

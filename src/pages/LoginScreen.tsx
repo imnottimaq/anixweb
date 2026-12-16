@@ -1,3 +1,4 @@
+import { getCorsApiUrl } from '../shared/apiClient';
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useUser } from '../shared/contexts/userContext';
@@ -39,7 +40,7 @@ export default function LoginScreen() {
 }
 
 async function handleLogin(username: string, password: string, setUserToken: (token: string) => void, setUserId: (id: number) => void) {
-    const response = await fetch(`https://api-s.anixsekai.com/auth/signIn?login=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`, {
+    const response = await fetch(getCorsApiUrl(`/auth/signIn?${new URLSearchParams({ login: username, password })}`), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
     });
     if (!response.ok) throw new Error('Не удалось войти');

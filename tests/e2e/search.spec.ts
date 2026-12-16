@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, anixartApiRoute, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import {
   mockAnime1,
@@ -14,7 +14,7 @@ test.describe('Header search bar flow', () => {
     await setupDeterministicNetwork(page);
     let finishSearch!: () => void;
     const pendingSearch = new Promise<void>(resolve => { finishSearch = resolve; });
-    await page.route('**/search/releases/*', async route => {
+    await page.route(anixartApiRoute('/search/releases/*'), async route => {
       const query = route.request().postDataJSON().query as string;
       if (query === 'Titan') await pendingSearch;
       await route.fulfill({ json: { code: 0, releases: query === 'Titan' ? [mockAnime1] : [] } });
@@ -48,7 +48,7 @@ test.describe('Header search bar flow', () => {
     await setupDeterministicNetwork(page);
     const queries: string[] = [];
     let fail = true;
-    await page.route('**/search/releases/*', async route => {
+    await page.route(anixartApiRoute('/search/releases/*'), async route => {
       const query = route.request().postDataJSON().query as string;
       queries.push(query);
       if (query === 'Second' && fail) return route.fulfill({ status: 503, body: '{}' });
@@ -75,7 +75,7 @@ test.describe('Header search bar flow', () => {
     let searchRequestCount = 0;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -127,7 +127,7 @@ test.describe('Header search bar flow', () => {
 
   test('clears results and closes overlay when query is emptied', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -181,7 +181,7 @@ test.describe('Header search bar flow', () => {
     });
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -296,7 +296,7 @@ test.describe('Header search bar flow', () => {
 
   test('navigates to release detail when clicking anime search result', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -352,7 +352,7 @@ test.describe('Header search bar flow', () => {
 
   test('navigates to user profile when searching in profile scope', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -423,7 +423,7 @@ test.describe('Header search bar flow', () => {
 
   test('navigates to collection when searching in collection scope', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||

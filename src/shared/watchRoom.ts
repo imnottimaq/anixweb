@@ -20,7 +20,6 @@ export function getAuthenticatedRoomProfile(): Profile | null {
     return null;
 }
 function notifyProfile() { for (const listener of profileListeners) listener(); }
-export function getRoomServerUrl() { return BASE; }
 async function responseJson<T>(response:Response):Promise<T> {
     let body: unknown;
     try { body = await response.json(); }

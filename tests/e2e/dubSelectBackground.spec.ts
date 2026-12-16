@@ -15,6 +15,32 @@ function getAlpha(colorStr: string): number {
 }
 
 test.describe('DubSelect Background and Theme Verification', () => {
+  test('lays out two episode cards per row and shows watch progress without percentages in the text', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await setupDeterministicNetwork(page);
+    await seedStorageState(page, {
+      onboarded: true,
+      settings: { ...defaultAppSettings, appearance: { ...defaultAppSettings.appearance, language: 'english' } },
+    });
+    await page.goto('/anime/101');
+    await page.evaluate(() => {
+      localStorage.setItem('watch_progress', JSON.stringify({ 101: { 1: 600, 2: -1 } }));
+      localStorage.setItem('watch_duration', JSON.stringify({ 101: { 1: 1200 } }));
+    });
+    await page.getByRole('button', { name: /^Play$/i }).click();
+    const first = page.locator('#episode-row-101-1');
+    const second = page.locator('#episode-row-101-2');
+    await expect(first).toContainText('Watched until 10:00');
+    await expect(second).toContainText('Watched completely');
+    await expect(first).not.toContainText('%');
+    await expect(second).not.toContainText('%');
+    await expect(first).toHaveCSS('background-image', /linear-gradient.*50%.*50%/);
+    const firstPosition = await first.evaluate(el => ({ x: (el as HTMLElement).offsetLeft, y: (el as HTMLElement).offsetTop }));
+    const secondPosition = await second.evaluate(el => ({ x: (el as HTMLElement).offsetLeft, y: (el as HTMLElement).offsetTop }));
+    expect(firstPosition.y).toBe(secondPosition.y);
+    expect(secondPosition.x).toBeGreaterThan(firstPosition.x);
+  });
+
   test('Dark, Light and Custom theme modal dialog and control backgrounds are opaque, anime cards remain transparent', async ({ page }) => {
     await page.setViewportSize(DESKTOP_VIEWPORT);
     await setupDeterministicNetwork(page, { isLoggedIn: true });

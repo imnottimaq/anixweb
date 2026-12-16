@@ -22,6 +22,8 @@ Anixweb is an unofficial web client for the Anixart mobile app, featuring a cust
 
 ## Local setup
 
+Anixart API requests go through the `anixweb-server` Worker. Start it locally or set `VITE_PROXY_SERVER_URL` to a deployed Worker that allows your frontend origin.
+
 ```bash
 git clone https://github.com/imnottimaq/anixart-web.git
 cd anixart-web

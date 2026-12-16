@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupDeterministicNetwork } from './helpers/network';
+import { setupDeterministicNetwork, upstreamUrl } from './helpers/network';
 import { seedStorageState } from './helpers/auth';
 import {
   mockProfile,
@@ -26,7 +26,7 @@ test.describe('Friends page flow', () => {
 
   test('displays empty state when user has no friends in tab', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -65,7 +65,7 @@ test.describe('Friends page flow', () => {
     let failRequests = true;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -120,7 +120,7 @@ test.describe('Notifications page flow', () => {
     await seedStorageState(page, { onboarded: true, isLoggedIn: false });
     const privateRequests: string[] = [];
     page.on('request', request => {
-      if (/\/notification\/(?:read|all)(?:\/|\?|$)/.test(request.url())) privateRequests.push(request.url());
+      if (/\/notification\/(?:read|all)(?:\/|\?|$)/.test(upstreamUrl(request.url()))) privateRequests.push(upstreamUrl(request.url()));
     });
 
     await page.goto('/notifications');
@@ -135,7 +135,7 @@ test.describe('Notifications page flow', () => {
 
   test('displays empty state when there are no notifications', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -182,7 +182,7 @@ test.describe('Notifications page flow', () => {
     let failRequests = true;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -240,7 +240,7 @@ test.describe('Notifications page flow', () => {
 
   test('renders notifications list and filters by category', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||

@@ -1,3 +1,4 @@
+import { upstreamUrl } from './helpers/network';
 import { test, expect } from '@playwright/test';
 import { seedStorageState } from './helpers/auth';
 import {
@@ -11,7 +12,7 @@ import {
 test.describe('Collection screen flow', () => {
   test('renders collection details, creator, and release items', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -56,7 +57,7 @@ test.describe('Collection screen flow', () => {
     let saveEndpointCalled = false;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -117,7 +118,7 @@ test.describe('Collection screen flow', () => {
     let failRequests = true;
 
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
@@ -175,7 +176,7 @@ test.describe('Collection screen flow', () => {
 
   test('navigates from Collection A to Collection B isolating data and refreshing on route param change', async ({ page }) => {
     await page.route('**/*', async route => {
-      const url = route.request().url();
+      const url = upstreamUrl(route.request().url());
       if (
         url.startsWith('http://127.0.0.1:') ||
         url.startsWith('http://localhost:') ||
