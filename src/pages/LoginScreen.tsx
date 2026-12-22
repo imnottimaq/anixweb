@@ -1,10 +1,10 @@
-import { getCorsApiUrl } from '../shared/apiClient';
+import { apiGet, getCorsApiUrl } from '../shared/apiClient';
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useUser } from '../shared/contexts/userContext';
 import styles from './LoginScreen.module.css';
 import { useTranslation } from '../shared/useTranslation';
-import { resolveAndStoreProfileIdentity } from '../shared/profileIdentity';
+import { findProfileByLogin } from '../shared/profileIdentity';
 import { saveRoomIdentity } from '../shared/roomParticipant';
 
 export default function LoginScreen() {
@@ -26,7 +26,11 @@ export default function LoginScreen() {
                 setIsLoading(true);
                 setError('');
                 try { await handleLogin(username, password, setUserToken, setUserId); }
-                catch (requestError) { console.error(requestError); setError(t('auth.loginError')); }
+                catch (requestError) {
+                    console.error('Anixart sign-in failed:', requestError instanceof SignInError ? requestError.message : 'Unexpected client error');
+                    const key = requestError instanceof SignInError ? requestError.translationKey : 'auth.loginUnavailable';
+                    setError(t(key));
+                }
                 finally { setIsLoading(false); }
             }}>
                 <label className={styles.field}><span>{t('auth.username')}</span><input type="text" name="username" autoComplete="username" required value={username} onChange={e => setUsername(e.target.value)} /></label>
@@ -39,19 +43,55 @@ export default function LoginScreen() {
     </div>;
 }
 
+class SignInError extends Error {
+    readonly translationKey: 'auth.loginError' | 'auth.loginUnavailable' | 'auth.loginProfileError'
+        | 'auth.loginNetworkError' | 'auth.loginResponseError' | 'auth.loginStorageError';
+
+    constructor(translationKey: SignInError['translationKey'], details: string) {
+        super(details);
+        this.translationKey = translationKey;
+    }
+}
+
+type LoginProfile = { id?: number; login?: string; avatar?: string | null };
+
 async function handleLogin(username: string, password: string, setUserToken: (token: string) => void, setUserId: (id: number) => void) {
-    const response = await fetch(getCorsApiUrl(`/auth/signIn?${new URLSearchParams({ login: username, password })}`), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+    const login = username.trim();
+    const response = await fetch(getCorsApiUrl('/auth/signIn'), {
+        method: 'POST',
+        body: new URLSearchParams({ login, password }),
+    }).catch(() => {
+        throw new SignInError('auth.loginNetworkError', 'Sign-in fetch failed');
     });
-    if (!response.ok) throw new Error('Не удалось войти');
-    const data = await response.json();
-    if (data.code !== 0 || !data.profileToken?.token) throw new Error('Неверный логин или пароль');
-    setUserToken(data.profileToken.token);
-    if (data.profile?.id && data.profile.login) {
-        saveRoomIdentity({ id: data.profile.id, login: data.profile.login, avatar: data.profile.avatar ?? null });
-        setUserId(data.profile.id);
-    } else {
-        const profileId = await resolveAndStoreProfileIdentity(username);
-        setUserId(profileId ?? 0);
+    if (!response.ok) throw new SignInError('auth.loginUnavailable', `HTTP ${response.status}`);
+    const data = await response.json().catch(() => null) as {
+        code?: number; profileToken?: { token?: string }; profile?: LoginProfile;
+    } | null;
+    if (typeof data?.code !== 'number') {
+        throw new SignInError('auth.loginResponseError', `Invalid sign-in response (HTTP ${response.status})`);
+    }
+    if (data.code === 2) throw new SignInError('auth.loginError', 'API code 2');
+    const token = data.profileToken?.token;
+    if (data.code !== 0 || typeof token !== 'string' || !token) {
+        throw new SignInError('auth.loginUnavailable', `Unexpected sign-in response (API code ${data.code})`);
+    }
+
+    let profile = data.profile;
+    if (!profile?.id || !profile.login) {
+        const account = await apiGet<{ profile?: LoginProfile; id?: number }>('/profile/info', token).catch(() => null);
+        profile = account?.profile ?? (account?.id ? { id: account.id, login } : undefined);
+    }
+
+    if (!profile?.id || !profile.login) {
+        profile = await findProfileByLogin(login).catch(() => null) ?? undefined;
+    }
+    if (!profile?.id || !profile.login) throw new SignInError('auth.loginProfileError', 'Profile lookup failed');
+
+    try {
+        saveRoomIdentity({ id: profile.id, login: profile.login, avatar: profile.avatar ?? null });
+        setUserId(profile.id);
+        setUserToken(token);
+    } catch {
+        throw new SignInError('auth.loginStorageError', 'Session storage failed');
     }
 }

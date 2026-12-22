@@ -133,7 +133,14 @@ describe('LoginScreen (src/pages/LoginScreen.tsx)', () => {
         });
 
         const calledUrl = fetchMock.mock.calls[0][0] as string;
-        expect(upstreamUrl(calledUrl)).toContain('/auth/signIn?login=naruto_fan&password=secret_pass_123');
+        expect(upstreamUrl(calledUrl)).toBe('https://api-s.anixsekai.com/auth/signIn');
+        expect(calledUrl).not.toContain('secret_pass_123');
+        const init = fetchMock.mock.calls[0][1] as RequestInit;
+        expect(init.method).toBe('POST');
+        expect(init.body).toBeInstanceOf(URLSearchParams);
+        expect(Object.fromEntries(init.body as URLSearchParams)).toEqual({
+            login: 'naruto_fan', password: 'secret_pass_123',
+        });
 
         await waitFor(() => {
             expect(onTokenChange).toHaveBeenCalledWith('valid-test-token-12345');
@@ -192,6 +199,21 @@ describe('LoginScreen (src/pages/LoginScreen.tsx)', () => {
         expect(savedIdentity.login).toBe('naruto_fan');
     });
 
+    it('does not start a session for a partial profile match', async () => {
+        globalThis.fetch = vi.fn()
+            .mockResolvedValueOnce(Response.json(mockLoginResponses.successWithoutProfile))
+            .mockResolvedValueOnce(new Response(null, { status: 404 }))
+            .mockResolvedValueOnce(Response.json(mockProfileSearchResponse));
+        const onTokenChange = vi.fn();
+        renderLoginWithContext({ onTokenChange });
+        fireEvent.change(screen.getByLabelText(/Логин/i), { target: { value: 'naruto' } });
+        fireEvent.change(screen.getByLabelText(/Пароль/i), { target: { value: 'pass' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Вход' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(/не удалось загрузить профиль/);
+        expect(localStorage.getItem('user_room_identity')).toBeNull();
+        expect(onTokenChange).not.toHaveBeenCalled();
+    });
+
     it('displays error alert on invalid credentials and keeps user on login page', async () => {
         const user = userEvent.setup();
         globalThis.fetch = vi.fn().mockResolvedValue({
@@ -219,7 +241,29 @@ describe('LoginScreen (src/pages/LoginScreen.tsx)', () => {
         expect(submitButton).toBeEnabled();
     });
 
-    it('displays error alert on network failure (HTTP 500 or fetch error)', async () => {
+    it.each([
+        ['network', /связаться с сервером/, 'Sign-in fetch failed'],
+        ['empty', /пустой или некорректный ответ/, 'Invalid sign-in response (HTTP 200)'],
+        ['storage', /сохранить сеанс/, 'Session storage failed'],
+    ] as const)('handles %s errors without logging credentials', async (failure, message, diagnostic) => {
+        const onTokenChange = vi.fn();
+        renderLoginWithContext({ onTokenChange });
+        globalThis.fetch = vi.fn(async () => {
+            if (failure === 'network') throw new Error('secret_pass');
+            return failure === 'empty' ? new Response('') : Response.json(mockLoginResponses.successWithProfile);
+        });
+        if (failure === 'storage') {
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('secret_pass'); });
+        }
+        fireEvent.change(screen.getByLabelText(/Логин/i), { target: { value: 'test_user' } });
+        fireEvent.change(screen.getByLabelText(/Пароль/i), { target: { value: 'secret_pass' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Вход' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent(message);
+        expect(console.error).toHaveBeenCalledWith('Anixart sign-in failed:', diagnostic);
+        expect(onTokenChange).not.toHaveBeenCalled();
+    });
+
+    it('displays error alert on HTTP 500', async () => {
         const user = userEvent.setup();
         globalThis.fetch = vi.fn().mockResolvedValue({
             ok: false,
@@ -235,7 +279,7 @@ describe('LoginScreen (src/pages/LoginScreen.tsx)', () => {
 
         const errorAlert = await screen.findByRole('alert');
         expect(errorAlert).toBeInTheDocument();
-        expect(errorAlert).toHaveTextContent('Не удалось войти. Проверьте логин и пароль.');
+        expect(errorAlert).toHaveTextContent('Anixart не подтвердил вход. Попробуйте позже.');
 
         const submitButton = screen.getByRole('button', { name: 'Вход' });
         expect(submitButton).toBeEnabled();

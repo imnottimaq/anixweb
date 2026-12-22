@@ -3,7 +3,7 @@ import { getCandidateProfileId, getStoredRoomIdentity, saveRoomIdentity } from '
 
 type SearchProfile = { id: number; login: string; avatar?: string | null };
 
-export async function resolveAndStoreProfileIdentity(login: string): Promise<number | null> {
+export async function findProfileByLogin(login: string): Promise<SearchProfile | null> {
     const response = await fetch(getCorsApiUrl('/search/profiles/0'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -14,8 +14,14 @@ export async function resolveAndStoreProfileIdentity(login: string): Promise<num
     if (data.code !== 0) return null;
     const profiles = data.content ?? data.profiles ?? [];
     const normalizedLogin = login.trim().toLocaleLowerCase();
-    const profile = profiles.find(item => item.login.toLocaleLowerCase() === normalizedLogin) ?? profiles[0];
+    const profile = profiles.find(item => item.login.toLocaleLowerCase() === normalizedLogin);
     if (!profile?.id || !profile.login) return null;
+    return profile;
+}
+
+export async function resolveAndStoreProfileIdentity(login: string): Promise<number | null> {
+    const profile = await findProfileByLogin(login);
+    if (!profile) return null;
     saveRoomIdentity({ id: profile.id, login: profile.login, avatar: profile.avatar ?? null });
     return profile.id;
 }
