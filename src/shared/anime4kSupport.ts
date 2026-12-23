@@ -13,13 +13,15 @@ export function canUseAnime4KVideo() {
     return !/Firefox\//i.test(navigator.userAgent) && Boolean((navigator as WebGpuNavigator).gpu);
 }
 
+let pendingCheck: Promise<boolean> | undefined;
+
 export async function checkAnime4KVideoSupport() {
     const gpu = (navigator as WebGpuNavigator).gpu;
     if (!canUseAnime4KVideo() || !gpu) return false;
 
-    try {
-        return Boolean(await gpu.requestAdapter());
-    } catch {
-        return false;
-    }
+    pendingCheck ??= Promise.resolve()
+        .then(() => gpu.requestAdapter())
+        .then(Boolean, () => false)
+        .finally(() => { pendingCheck = undefined; });
+    return pendingCheck;
 }

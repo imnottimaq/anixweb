@@ -15,7 +15,7 @@ const settings = { ...defaultAppSettings,
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('remote media recovery', () => {
-    it('tries original and mirror before displaying a stable noninteractive card placeholder', () => {
+    it('tries the mirror and original before displaying a stable noninteractive card placeholder', () => {
         const onError = vi.fn();
         const onStateChange = vi.fn();
         renderWithProviders(<RemoteMedia src={original} alt="Poster" className="poster-layout" onError={onError} onStateChange={onStateChange} />, { settings });
@@ -23,10 +23,10 @@ describe('remote media recovery', () => {
         const wrapper = first.parentElement!;
         expect(wrapper).toHaveClass('poster-layout');
         expect(wrapper).toHaveAttribute('data-media-state', 'loading');
-        expect(first).toHaveAttribute('src', original);
+        expect(first).toHaveAttribute('src', mirror);
         fireEvent.error(first);
         const second = screen.getByAltText('Poster');
-        expect(second).toHaveAttribute('src', mirror);
+        expect(second).toHaveAttribute('src', original);
         expect(second).not.toBe(first);
         expect(onError).not.toHaveBeenCalled();
         fireEvent.error(second);
@@ -47,11 +47,11 @@ describe('remote media recovery', () => {
         fireEvent.error(screen.getByAltText('Poster'));
         expect(screen.getByRole('link', { name: /check your image proxy settings/ })).toHaveAttribute('href', '/settings');
         await user.click(screen.getByRole('button', { name: 'Retry image' }));
-        expect(screen.getByAltText('Poster')).toHaveAttribute('src', original);
+        expect(screen.getByAltText('Poster')).toHaveAttribute('src', mirror);
         expect(screen.getByAltText('Poster').parentElement).toBe(wrapper);
         expect(wrapper).toHaveAttribute('data-media-state', 'loading');
         fireEvent.error(screen.getByAltText('Poster'));
-        expect(screen.getByAltText('Poster')).toHaveAttribute('src', mirror);
+        expect(screen.getByAltText('Poster')).toHaveAttribute('src', original);
         fireEvent.load(screen.getByAltText('Poster'));
         expect(wrapper).toHaveAttribute('data-media-state', 'loaded');
         expect(screen.getByAltText('Poster')).toHaveStyle({ opacity: '1' });
@@ -100,9 +100,9 @@ describe('remote media recovery', () => {
         const onStateChange = vi.fn();
         renderWithProviders(<RemoteMedia src={original} alt="Poster" onStateChange={onStateChange} />, { settings });
         act(() => { vi.advanceTimersByTime(7999); });
-        expect(screen.getByAltText('Poster')).toHaveAttribute('src', original);
-        act(() => { vi.advanceTimersByTime(1); });
         expect(screen.getByAltText('Poster')).toHaveAttribute('src', mirror);
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(screen.getByAltText('Poster')).toHaveAttribute('src', original);
         act(() => { vi.advanceTimersByTime(7999); });
         expect(screen.getByAltText('Poster').parentElement).toHaveAttribute('data-media-state', 'loading');
         act(() => { vi.advanceTimersByTime(1); });
@@ -125,7 +125,7 @@ describe('remote media recovery', () => {
         const image = screen.getByAltText('Poster');
         expect(observe).toHaveBeenCalledWith(image);
         act(() => { vi.advanceTimersByTime(60000); });
-        expect(image).toHaveAttribute('src', original);
+        expect(image).toHaveAttribute('src', mirror);
         expect(image.parentElement).toHaveAttribute('data-media-state', 'loading');
         const rect = image.getBoundingClientRect();
         const entry: IntersectionObserverEntry = { isIntersecting: true, target: image, time: 0, rootBounds: null,
@@ -133,7 +133,7 @@ describe('remote media recovery', () => {
         act(() => { intersect([entry], {} as IntersectionObserver); });
         expect(disconnect).toHaveBeenCalled();
         act(() => { vi.advanceTimersByTime(8000); });
-        expect(screen.getByAltText('Poster')).toHaveAttribute('src', mirror);
+        expect(screen.getByAltText('Poster')).toHaveAttribute('src', original);
     });
 
     it('preserves native load callbacks and image props and cancels timeout after a successful load', () => {
@@ -149,7 +149,7 @@ describe('remote media recovery', () => {
         expect(onLoad).toHaveBeenCalledOnce();
         expect(onLoad.mock.calls[0][0].target).toBe(image);
         act(() => { vi.advanceTimersByTime(60000); });
-        expect(image).toHaveAttribute('src', original);
+        expect(image).toHaveAttribute('src', mirror);
         expect(onStateChange.mock.calls.map(call => call[0])).toEqual(['loading', 'loaded']);
     });
 });

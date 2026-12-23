@@ -80,14 +80,12 @@ async function setupApiMocks(page: Page) {
     const url = new URL(upstreamUrl(route.request().url()));
     const path = url.pathname;
 
-    if (path === '/discover/interesting') {
-      return route.fulfill({ json: { code: 0, content: mockDiscoverInteresting } });
+    if (path === '/discover/hub') {
+      return route.fulfill({ json: { code: 0, interesting: mockDiscoverInteresting, watching: [mockAnime1, mockAnime2],
+        discussing: [mockAnime1, mockAnime2], comments: mockDiscoverComments } });
     }
-    if (path.startsWith('/discover/recommendations') || path.startsWith('/discover/watching') || path === '/discover/discussing') {
+    if (path.startsWith('/discover/recommendations')) {
       return route.fulfill({ json: createPagedResponse([mockAnime1, mockAnime2]) });
-    }
-    if (path === '/discover/comments') {
-      return route.fulfill({ json: { code: 0, content: mockDiscoverComments } });
     }
     if (path.startsWith('/filter/')) {
       return route.fulfill({ json: createPagedResponse([mockAnime1, mockAnime2]) });

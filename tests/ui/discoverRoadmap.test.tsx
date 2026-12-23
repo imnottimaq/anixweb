@@ -117,11 +117,13 @@ describe('Schedule real weekday response', () => {
 });
 
 describe('Overview and shared navigation', () => {
+    const hub = { code: 0, interesting: [], watching: [], discussing: [], comments: [] };
+    beforeEach(() => { mockGet.mockResolvedValue(hub); });
     it('gates personalized recommendations for guests without requesting them', async () => {
         providers(<OverviewScreen />);
         expect(screen.getByText('Sign in for personalized recommendations.')).toBeVisible();
         expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account/login');
-        await waitFor(() => expect(mockPost).toHaveBeenCalled());
+        await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/discover/hub', { signal: expect.any(AbortSignal) }));
         expect(mockPost.mock.calls.some(call => call[0].includes('recommendations'))).toBe(false);
         expect(screen.queryByText('Unable to load recommendations.')).not.toBeInTheDocument();
     });
@@ -131,11 +133,10 @@ describe('Overview and shared navigation', () => {
         providers(<OverviewScreen />, null, englishSettings, 'test-token');
         expect(await screen.findByRole('link', { name: /First release/ })).toBeVisible();
         expect(mockPost).toHaveBeenCalledWith('/discover/recommendations/-1?previous_page=-1', undefined, undefined, { signal: expect.any(AbortSignal) });
-        expect(mockGet).not.toHaveBeenCalled();
+        expect(mockGet).toHaveBeenCalledExactlyOnceWith('/discover/hub', { signal: expect.any(AbortSignal) });
     });
     it('shows the native eligibility and daily refresh explanation even if another section fails', async () => {
-        mockPost.mockImplementation((path: string) => path.includes('interesting')
-            ? Promise.reject(new Error('Outage')) : Promise.resolve({ code: 0, content: [] }));
+        mockGet.mockResolvedValue({ ...hub, interesting: null });
         providers(<OverviewScreen />, null, englishSettings, 'test-token');
         expect(await screen.findByText(/Positively rate at least 20 releases/)).toHaveTextContent('once a day');
         expect(await screen.findByRole('alert')).toHaveTextContent('Some sections could not be loaded');
@@ -144,7 +145,7 @@ describe('Overview and shared navigation', () => {
         const releases = resolveCommentReleases([{ id: 1, profile: { login: 'User' }, message: 'Resolved comment', release: 71 },
             { id: 2, profile: { login: 'Other' }, message: 'Full release', release: { '@id': 71, id: 9101, title_original: 'First season' } },
             { id: 3, profile: { login: 'Unknown' }, message: 'Unknown reference', release: 999 }]);
-        mockPost.mockImplementation((path: string) => Promise.resolve({ code: 0, content: path === '/discover/comments' ? releases : [] }));
+        mockGet.mockResolvedValue({ ...hub, comments: releases });
         providers(<OverviewScreen />, null, englishSettings, 'test-token');
         expect(await screen.findByRole('link', { name: /Resolved comment/ })).toHaveAttribute('href', '/anime/9101');
         expect(screen.queryByRole('link', { name: /Unknown reference/ })).not.toBeInTheDocument();

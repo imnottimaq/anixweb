@@ -416,8 +416,11 @@ export default function DubSelectModal({
             if (!sources || (resolveSources && Object.keys(sources).length === 0)) {
                 throw new Error(t('dubSelect.extractError'));
             }
-            if (resolveSources && shouldMarkWatched && token) await SetWatched(api, releaseId, sourceId, episode.position);
-            if (controller.signal.aborted || id !== selectionGenerationRef.current) return;
+            if (resolveSources && shouldMarkWatched && token) {
+                void SetWatched(api, releaseId, sourceId, episode.position).catch(() => {
+                    console.warn('Не удалось сохранить отметку просмотра или историю серии.');
+                });
+            }
             onEpisodeSelect(sources, {
                 name: episode.name,
                 position: episode.position,
@@ -1011,15 +1014,12 @@ async function GetEpisodes(api: ApiClient, releaseId: number, dubId: number, sou
 }
 
 async function SetWatched(api: ApiClient, releaseId: number, sourceId: number, position: number) {
-    const result = await api.get<{ code: number }>(`/episode/watch/${releaseId}/${sourceId}/${position}`);
-    void AddToHistory(api, releaseId, sourceId, position);
-    return result;
+    await Promise.all([
+        api.post(`/episode/watch/${releaseId}/${sourceId}/${position}`, undefined),
+        api.get(`/history/add/${releaseId}/${sourceId}/${position}`),
+    ]);
 }
 
 async function SetUnwatched(api: ApiClient, releaseId: number, sourceId: number, position: number) {
-    return api.get<{ code: number }>(`/episode/unwatch/${releaseId}/${sourceId}/${position}`);
-}
-
-async function AddToHistory(api: ApiClient, releaseId: number, sourceId: number, position: number) {
-    return api.get<{ code: number }>(`/history/add/${releaseId}/${sourceId}/${position}`);
+    return api.post<{ code: number }>(`/episode/unwatch/${releaseId}/${sourceId}/${position}`, undefined);
 }

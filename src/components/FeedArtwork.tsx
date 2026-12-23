@@ -1,3 +1,4 @@
+import RemoteImage from './RemoteImage';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '../modals/ModalTemplate';
 import { useApi } from '../shared/apiClient';
@@ -43,7 +44,7 @@ export default function FeedArtwork({ channel }: { channel: FeedChannel }) {
     const [invalid, setInvalid] = useState(false), [confirm, setConfirm] = useState(false);
     return <section className={styles.form} aria-label={t('feed.artwork')}><h2>{t('feed.artwork')}</h2>
         <div className={controls.artworkGrid}>{(['avatar', 'cover'] as const).map(kind => <div key={kind} className={controls.artworkSlot}>
-            {feedUrl(kind === 'avatar' ? avatar : cover) && <img className={kind === 'avatar' ? styles.artworkAvatar : styles.cover} src={feedUrl(kind === 'avatar' ? avatar : cover)!} alt={t(`feed.${kind}`)} />}
+            {feedUrl(kind === 'avatar' ? avatar : cover) && <RemoteImage className={kind === 'avatar' ? styles.artworkAvatar : styles.cover} src={feedUrl(kind === 'avatar' ? avatar : cover)!} alt={t(`feed.${kind}`)} />}
             <label>{t(`feed.${kind}`)}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={deletion.pending} onChange={event => {
                 const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; setInvalid(false);
                 if (file) { try { validateFeedImage(file); setSelection({ kind, file }); } catch { setInvalid(true); } }

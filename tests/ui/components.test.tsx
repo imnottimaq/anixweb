@@ -248,33 +248,19 @@ describe('RemoteImage Component (src/components/RemoteImage.tsx)', () => {
         expect(image).toHaveAttribute('src', 'https://images.example.com/anime.jpg');
     });
 
-    it('uses original URL when image proxy is disabled and falls back to mirror on load failure', () => {
+    it.each(['s', 's3'])('uses the %s mirror first and retries the original on failure', host => {
         const onError = vi.fn();
-
-        renderRemoteImageWithSettings({
-            src: 'https://s.anixmirai.com/posters/999.jpg',
-            alt: 'Mirror test image',
-            onError,
-        }, {
+        const path = `${host}.anixmirai.com/posters/999.jpg?size=large`;
+        renderRemoteImageWithSettings({ src: `https://${path}`, alt: 'Poster', onError }, {
             content: { proxyImages: false } as AppSettings['content'],
         });
-
-        const image = screen.getByRole('img', { name: 'Mirror test image' });
-        // Initial src points to primary host
-        expect(image).toHaveAttribute('src', 'https://s.anixmirai.com/posters/999.jpg');
-
-        // Trigger first image load error
-        fireEvent.error(image);
-
-        // Should switch to mirror without calling external onError
-        const mirrorImage = screen.getByRole('img', { name: 'Mirror test image' });
-        expect(mirrorImage).toHaveAttribute('src', 'https://mirror-s.anixmirai.com/posters/999.jpg');
+        const mirror = screen.getByAltText('Poster');
+        expect(mirror).toHaveAttribute('src', `https://mirror-${path}`);
+        fireEvent.error(mirror);
+        const original = screen.getByAltText('Poster');
+        expect(original).toHaveAttribute('src', `https://${path}`);
         expect(onError).not.toHaveBeenCalled();
-
-        // Trigger second error on mirror
-        fireEvent.error(mirrorImage);
-
-        // Now external onError should be called
+        fireEvent.error(original);
         expect(onError).toHaveBeenCalledTimes(1);
     });
 

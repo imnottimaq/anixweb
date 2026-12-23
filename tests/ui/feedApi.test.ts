@@ -1,12 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { useApi } from '../../src/shared/apiClient';
-import { feedId, feedUrl, loadFeed, loadFeedArticle, loadFeedChannel, loadFeedComments, loadFeedRecommendations, loadFeedReplies, loadFeedSearch } from '../../src/shared/feed';
+import { feedId, feedUrl, loadFeed, loadFeedArticle, loadFeedChannel, loadFeedComments, loadFeedRecommendations, loadFeedReplies, loadFeedSearch, loadFeedSuggestion } from '../../src/shared/feed';
 import { feedArticle, feedChannel, feedComment, feedPage } from '../fixtures/feed';
 
 function apiMock() { return { get: vi.fn(), post: vi.fn() } as unknown as ReturnType<typeof useApi>; }
 const signal = new AbortController().signal;
 
 describe('captured native feed API contract', () => {
+    it('finds a suggestion in the requested channel across pages', async () => {
+        const api = apiMock();
+        vi.mocked(api.post).mockResolvedValueOnce(feedPage([{ ...feedArticle, id: 40 }], 2))
+            .mockResolvedValueOnce(feedPage([feedArticle], 2));
+        expect(await loadFeedSuggestion(api, 7, 41, signal)).toEqual(feedArticle);
+        expect(api.post).toHaveBeenLastCalledWith('/article/suggestion/all/1', { channel_id: 7 }, undefined, { signal });
+        expect(api.get).not.toHaveBeenCalled();
+    });
+    it('stops when the server repeats a page and rejects a different channel', async () => {
+        const api = apiMock();
+        vi.mocked(api.post).mockResolvedValue(feedPage([feedArticle], 3));
+        await expect(loadFeedSuggestion(api, 8, 41, signal)).rejects.toThrow('Suggestion not found');
+        expect(api.post).toHaveBeenCalledTimes(2);
+    });
     it('loads latest pages with GET and channel posts with an empty POST', async () => {
         const api = apiMock();
         vi.mocked(api.get).mockResolvedValue(feedPage([feedArticle], 200));

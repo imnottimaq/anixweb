@@ -42,17 +42,17 @@ function createLoaderHarness() {
     return { loader: new LoaderClass(), loads };
 }
 
-// Extract postAnonymousForm and uploadAvatarRequest from EditAccountScreen.tsx
+// Extract postEncodedForm and uploadAvatarRequest from EditAccountScreen.tsx
 const editAccountSource = readFileSync(new URL('../src/pages/EditAccountScreen.tsx', import.meta.url), 'utf8');
 const editAccountAst = ts.createSourceFile('EditAccountScreen.tsx', editAccountSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const postAnonNode = editAccountAst.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'postAnonymousForm');
+const postFormNode = editAccountAst.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'postEncodedForm');
 const uploadAvatarNode = editAccountAst.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'uploadAvatarRequest');
 
-const postAnonCode = ts.transpileModule(postAnonNode.getText(editAccountAst), { compilerOptions: { target: ts.ScriptTarget.ES2023 } }).outputText;
+const postFormCode = ts.transpileModule(postFormNode.getText(editAccountAst), { compilerOptions: { target: ts.ScriptTarget.ES2023 } }).outputText;
 const uploadAvatarCode = ts.transpileModule(uploadAvatarNode.getText(editAccountAst), { compilerOptions: { target: ts.ScriptTarget.ES2023 } }).outputText;
 
 function getEditAccountHelpers(fetchImpl) {
-    const fn = new Function('fetch', 'getAgentProxyUrl', 'getApiUrl', 'getCorsApiUrl', `${postAnonCode}\n${uploadAvatarCode}\nreturn { postAnonymousForm, uploadAvatarRequest };`);
+    const fn = new Function('fetch', 'getAgentProxyUrl', 'getApiUrl', 'getCorsApiUrl', `${postFormCode}\n${uploadAvatarCode}\nreturn { postEncodedForm, uploadAvatarRequest };`);
     return fn(fetchImpl, getAgentProxyUrl, getApiUrl, getCorsApiUrl);
 }
 
@@ -221,9 +221,9 @@ test('account forms use the configured proxy without retrying direct requests', 
             recordedAnon.push({ url: String(url), init });
             return new Response(JSON.stringify({ code: 0, hash: 'test-hash' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         };
-        const { postAnonymousForm } = getEditAccountHelpers(mockFetchAnon);
+        const { postEncodedForm } = getEditAccountHelpers(mockFetchAnon);
 
-        const anonRes = await postAnonymousForm('/auth/restore', { data: 'testuser' });
+        const anonRes = await postEncodedForm('/auth/restore', { data: 'testuser' });
         assert.equal(anonRes.hash, 'test-hash');
         assert.equal(recordedAnon.length, 1);
         const anonymousUrl = new URL(recordedAnon[0].url);
@@ -237,7 +237,7 @@ test('account forms use the configured proxy without retrying direct requests', 
             failedAttempts++;
             return Response.json({ code: 1 }, { status: 503 });
         });
-        await assert.rejects(failedForm.postAnonymousForm('/auth/restore', { data: 'testuser' }));
+        await assert.rejects(failedForm.postEncodedForm('/auth/restore', { data: 'testuser' }));
         assert.equal(failedAttempts, 1);
 
         // uploadAvatarRequest (multipart upload)

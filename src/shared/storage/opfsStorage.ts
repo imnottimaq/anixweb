@@ -1,3 +1,4 @@
+import { imageSources } from '../imageSources.ts';
 import { formatBytes } from '../player/download.ts';
 
 export interface StoredEpisodeMetadata {
@@ -185,8 +186,12 @@ async function cachePosterAsDataUrl(url?: string, fetchFn: typeof fetch = fetch)
     if (!url) return undefined;
     if (url.startsWith('data:')) return url;
     try {
-        const res = await fetchFn(url);
-        if (!res.ok) return undefined;
+        let res: Response | undefined;
+        for (const source of imageSources(url)) {
+            res = await fetchFn(source).catch(() => undefined);
+            if (res?.ok) break;
+        }
+        if (!res?.ok) return undefined;
         const blob = await res.blob();
         return await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();

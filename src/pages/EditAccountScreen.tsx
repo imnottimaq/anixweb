@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiUrl, getCorsApiUrl, useApi } from '../shared/apiClient';
 import { useUser } from '../shared/contexts/userContext';
@@ -31,7 +31,7 @@ type SocialResponse = ProfileDraft & { code: number };
 
 type LoginInfoResponse = {
     code: number;
-    login: string;
+    login?: string;
     is_change_available?: boolean;
     is_change_avaliable?: boolean;
     next_change_available_at?: number;
@@ -95,10 +95,10 @@ async function convertAvatarToJpeg(file: File): Promise<File> {
     }
 }
 
-async function postAnonymousForm(path: string, values: Record<string, string>): Promise<CodeResponse> {
-    const response = await fetch(getCorsApiUrl(path), {
+async function postEncodedForm(path: string, values: Record<string, string>, token = ''): Promise<CodeResponse> {
+    const response = await fetch(getCorsApiUrl(path, token), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(path === '/profile/preference/email/change' && { 'Api-Version': 'v2' }) },
         body: new URLSearchParams(values),
     });
     const data = await response.json() as CodeResponse;
@@ -157,10 +157,10 @@ export default function EditAccountScreen() {
     const [currentEmail, setCurrentEmail] = useState('');
     const [newEmail, setNewEmail] = useState('');
     const [emailPassword, setEmailPassword] = useState('');
+    const [emailHash, setEmailHash] = useState('');
+    const [emailCode, setEmailCode] = useState('');
     const [emailError, setEmailError] = useState<string | null>(null);
     const [isEmailSaving, setIsEmailSaving] = useState(false);
-
-    const getRequest = useCallback(<T,>(path: string) => api.get<T>(path), [api]);
 
     useEffect(() => {
         if (!userToken) navigate('/account/login', { replace: true });
@@ -174,10 +174,10 @@ export default function EditAccountScreen() {
         const loadProfile = async () => {
             try {
                 const [response, social, preferences, loginInfo] = await Promise.all([
-                    getRequest<ProfileResponse>(`/profile/${userId}`),
-                    getRequest<SocialResponse>('/profile/preference/social'),
-                    getRequest<ProfilePreferences>('/profile/preference/my'),
-                    getRequest<LoginInfoResponse>('/profile/preference/login/info'),
+                    api.get<ProfileResponse>(`/profile/${userId}`),
+                    api.get<SocialResponse>('/profile/preference/social'),
+                    api.get<ProfilePreferences>('/profile/preference/my'),
+                    api.post<LoginInfoResponse>('/profile/preference/login/info', undefined),
                 ]);
                 if (isCancelled) return;
 
@@ -208,14 +208,12 @@ export default function EditAccountScreen() {
 
         void loadProfile();
         return () => { isCancelled = true; };
-    }, [userId, userToken, getRequest]);
+    }, [userId, userToken, api]);
 
     const updateDraft = <Key extends keyof ProfileDraft>(key: Key, value: ProfileDraft[Key]) => {
         setSaveMessage(null);
         setDraft(current => ({ ...current, [key]: value }));
     };
-
-    const postRequest = <T,>(path: string, body: unknown) => api.post<T>(path, body);
 
     const saveProfile = async () => {
         if (isSaving) return;
@@ -224,8 +222,8 @@ export default function EditAccountScreen() {
 
         try {
             await Promise.all([
-                postRequest('/profile/preference/status/edit', { status: draft.status }),
-                postRequest('/profile/preference/social/edit', {
+                api.post('/profile/preference/status/edit', { status: draft.status }),
+                api.post('/profile/preference/social/edit', {
                     vkPage: draft.vk_page,
                     tgPage: draft.tg_page,
                     instPage: draft.inst_page,
@@ -249,7 +247,7 @@ export default function EditAccountScreen() {
         setIsLoginSaving(true);
         setSaveMessage(null);
         try {
-            await getRequest<{ code: number }>(`/profile/preference/login/change?login=${encodeURIComponent(newLogin)}`);
+            await api.post(`/profile/preference/login/change?login=${encodeURIComponent(newLogin)}`, undefined);
             setProfile(current => current ? { ...current, login: newLogin } : current);
             setIsLoginChangeAvailable(false);
             setSaveMessage(t('editAccount.loginSaved'));
@@ -271,7 +269,7 @@ export default function EditAccountScreen() {
 
         setIsPrivacySaving(key);
         try {
-            await postRequest(endpoints[key], { permission });
+            await api.post(endpoints[key], { permission });
             setPrivacy(current => ({ ...current, [key]: permission }));
         } catch {
             setSaveMessage(t('editAccount.privacyError'));
@@ -287,7 +285,7 @@ export default function EditAccountScreen() {
         setIsPasswordRequesting(true);
         setPasswordError(null);
         try {
-            const response = await postAnonymousForm('/auth/restore', { data: profileLogin });
+            const response = await postEncodedForm('/auth/restore', { data: profileLogin });
             if (!response.hash) throw new Error('Сервер не вернул код восстановления.');
             setPasswordHash(response.hash);
         } catch {
@@ -304,7 +302,7 @@ export default function EditAccountScreen() {
         setIsPasswordSaving(true);
         setPasswordError(null);
         try {
-            const response = await postAnonymousForm('/auth/restore/verify', {
+            const response = await postEncodedForm('/auth/restore/verify', {
                 data: profileLogin,
                 password: newPassword,
                 hash: passwordHash,
@@ -324,24 +322,44 @@ export default function EditAccountScreen() {
         }
     };
 
-    const changeEmail = async (close: () => void) => {
-        if (!currentEmail.trim() || !newEmail.trim() || !emailPassword || isEmailSaving) return;
+    const closeEmail = () => {
+        setIsEmailModalOpen(false);
+        setEmailHash('');
+        setEmailCode('');
+        setEmailPassword('');
+    };
 
+    const changeEmail = async (close: () => void, resend = false) => {
+        if (!currentEmail.trim() || !newEmail.trim() || !emailPassword || isEmailSaving) return;
         setIsEmailSaving(true);
         setEmailError(null);
+        setSaveMessage(null);
         try {
-            await postRequest('/profile/preference/email/edit', {
-                password: emailPassword,
-                email: currentEmail.trim(),
-                newEmail: newEmail.trim(),
-            });
+            if (emailHash && !resend) {
+                const query = new URLSearchParams({ hash: emailHash, code: emailCode.trim() });
+                const result = await api.get<CodeResponse>(`/profile/preference/email/verify?${query}`, { cache: 'no-store' });
+                if (result.code !== 0) throw new Error('Email verification failed');
+                setSaveMessage(t('editAccount.emailSaved'));
+                setEmailHint(null);
+            } else {
+                const result = await postEncodedForm(resend ? '/profile/preference/email/resend' : '/profile/preference/email/change', {
+                    current_password: emailPassword,
+                    current_email: currentEmail.trim(),
+                    new_email: newEmail.trim(),
+                    ...(resend && { hash: emailHash }),
+                }, userToken);
+                if (result.hash || emailHash) {
+                    setEmailHash(result.hash || emailHash);
+                    setEmailCode('');
+                    return;
+                }
+                setSaveMessage(t('editAccount.emailSent'));
+            }
             setCurrentEmail('');
             setNewEmail('');
-            setEmailPassword('');
-            setSaveMessage(t('editAccount.emailSaved'));
             close();
         } catch {
-            setEmailError(t('editAccount.emailError'));
+            setEmailError(t(emailHash && !resend ? 'editAccount.emailCodeError' : 'editAccount.emailError'));
         } finally {
             setIsEmailSaving(false);
         }
@@ -465,15 +483,28 @@ export default function EditAccountScreen() {
                 </div>}
             </Modal>
 
-            <Modal isOpen={isEmailModalOpen} onClose={() => setIsEmailModalOpen(false)} title={t('editAccount.emailTitle')} size="small">
+            <Modal isOpen={isEmailModalOpen} onClose={() => { if (!isEmailSaving) closeEmail(); }} title={t('editAccount.emailTitle')} size="small">
                 {close => <div className={styles.modalForm}>
-                    <p>{t('editAccount.emailDescription')}</p>
-                    {emailHint && <small>{t('editAccount.emailHint', { hint: emailHint })}</small>}
-                    <label><span>{t('editAccount.currentEmail')}</span><input type="email" autoComplete="email" value={currentEmail} onChange={event => { setCurrentEmail(event.target.value); setEmailError(null); }} /></label>
-                    <label><span>{t('editAccount.newEmail')}</span><input type="email" autoComplete="email" value={newEmail} onChange={event => { setNewEmail(event.target.value); setEmailError(null); }} /></label>
-                    <label><span>{t('editAccount.currentPassword')}</span><input type="password" autoComplete="current-password" value={emailPassword} onChange={event => { setEmailPassword(event.target.value); setEmailError(null); }} /></label>
+                    {emailHash ? <>
+                        <p>{t('editAccount.emailSent')}</p>
+                        <label><span>{t('editAccount.emailCode')}</span>
+                            <input autoComplete="one-time-code" inputMode="numeric" value={emailCode} disabled={isEmailSaving} onChange={event => { setEmailCode(event.target.value); setEmailError(null); }} />
+                        </label>
+                        <button type="button" disabled={isEmailSaving} onClick={() => void changeEmail(close, true)}>{t('editAccount.resendCode')}</button>
+                    </> : <>
+                        <p>{t('editAccount.emailDescription')}</p>
+                        {emailHint && <small>{t('editAccount.emailHint', { hint: emailHint })}</small>}
+                        <label><span>{t('editAccount.currentEmail')}</span><input disabled={isEmailSaving} type="email" autoComplete="email" value={currentEmail} onChange={event => { setCurrentEmail(event.target.value); setEmailError(null); }} /></label>
+                        <label><span>{t('editAccount.newEmail')}</span><input disabled={isEmailSaving} type="email" autoComplete="email" value={newEmail} onChange={event => { setNewEmail(event.target.value); setEmailError(null); }} /></label>
+                        <label><span>{t('editAccount.currentPassword')}</span><input disabled={isEmailSaving} type="password" autoComplete="current-password" value={emailPassword} onChange={event => { setEmailPassword(event.target.value); setEmailError(null); }} /></label>
+                    </>}
                     {emailError && <p className={styles.modalError}>{emailError}</p>}
-                    <div className={styles.modalActions}><button type="button" onClick={close}>{t('misc.cancel')}</button><button type="button" disabled={!currentEmail || !newEmail || !emailPassword || isEmailSaving} onClick={() => void changeEmail(close)}>{isEmailSaving ? t('editAccount.changing') : t('editAccount.changeEmail')}</button></div>
+                    <div className={styles.modalActions}>
+                        <button type="button" disabled={isEmailSaving} onClick={close}>{t('misc.cancel')}</button>
+                        <button type="button" disabled={!currentEmail.trim() || !newEmail.trim() || !emailPassword || isEmailSaving || Boolean(emailHash && !emailCode.trim())} onClick={() => void changeEmail(close)}>
+                            {isEmailSaving ? t('editAccount.changing') : t(emailHash ? 'editAccount.changeEmail' : 'auth.sendCode')}
+                        </button>
+                    </div>
                 </div>}
             </Modal>
         </PageLayout>

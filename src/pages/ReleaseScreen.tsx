@@ -1,3 +1,4 @@
+import { imageSources } from '../shared/imageSources';
 import RemoteMedia from '../components/RemoteMedia';
 import { getReleaseTitle, localizeCategory, localizeReleaseStatus } from '../shared/releaseTitle';
 import { useEffect, useRef, useState } from "react";
@@ -679,7 +680,7 @@ export default function ReleaseScreen(){
                 <div className={styles['mobile-poster-section']}>
                     <div
                         className={styles['poster-glow']}
-                        style={{ backgroundImage: `url(${animeData.image})` }}
+                        style={{ backgroundImage: animeData.image ? `url("${imageSources(animeData.image, settings.content.proxyImages)[0]}")` : undefined }}
                         aria-hidden="true"
                     />
                     <div className={styles['poster-wrapper']}>

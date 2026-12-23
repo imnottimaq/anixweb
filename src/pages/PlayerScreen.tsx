@@ -732,9 +732,10 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
         };
     }, []);
 
+    const shouldCheckGpu = isPlayerSettingsOpen || settings.player.qualityUpgrade;
     useEffect(() => {
         let isCancelled = false;
-        if (!canUseAnime4KVideo()) return;
+        if (!shouldCheckGpu || webGpuStatus !== 'checking' || !canUseAnime4KVideo()) return;
 
         void checkAnime4KVideoSupport()
             .then(isSupported => {
@@ -745,7 +746,7 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
             });
 
         return () => { isCancelled = true; };
-    }, []);
+    }, [shouldCheckGpu, webGpuStatus]);
 
     useEffect(() => {
         const frame = window.requestAnimationFrame(showControls);
@@ -1018,7 +1019,7 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
         if (promptedEpisodeRef.current !== progressKey) promptedEpisodeRef.current = null;
 
         const isHls = stream.type === HLS_MIME_TYPE || stream.src.includes('.m3u8') || stream.src.includes(':hls:');
-        const canPlayNativeHls = isHls && Boolean(
+        const preferNativeHls = isHls && isSafariBrowser() && Boolean(
             video.canPlayType('application/vnd.apple.mpegurl')
             || video.canPlayType(HLS_MIME_TYPE)
         );
@@ -1051,7 +1052,7 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
         // Safari has a native HLS pipeline. Prefer it over MediaSource/hls.js:
         // it is better integrated with WebKit's buffering, seeking and
         // fullscreen playback, especially after backgrounding the tab.
-        if (canPlayNativeHls) {
+        if (preferNativeHls) {
             video.src = stream.src;
         } else if (isHls && Hls.isSupported()) {
             hls = new Hls({
@@ -1134,7 +1135,7 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
     }, [stream, switchToLowerQuality, t, progressKey]);
 
     useEffect(() => {
-        if (!settings.player.qualityUpgrade || !canUseAnime4KVideo()) return;
+        if (!settings.player.qualityUpgrade || webGpuStatus !== 'supported') return;
 
         const video = videoRef.current;
         const canvas = upscaleCanvasRef.current;
@@ -1192,7 +1193,7 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
             scope.dispose();
             setUpscalerReadyKey(current => current === upscalerKey ? null : current);
         };
-    }, [settings.player.qualityUpgrade, settings.player.qualityUpgradeMode, stream, upscalerKey]);
+    }, [settings.player.qualityUpgrade, settings.player.qualityUpgradeMode, stream, upscalerKey, webGpuStatus]);
 
     const changeEpisode = useCallback(async (targetEpisode: NonNullable<typeof previousEpisode>) => {
         setNextEpisodeCountdown(null);
@@ -1223,7 +1224,7 @@ function PlayerContent({ playerSession, onSessionChange, roomId }: { playerSessi
             if (!sources) throw new Error('Не удалось получить ссылки на видео');
             if (playerSession.sourceId && userToken) {
                 void Promise.all([
-                    api.get<{ code: number }>(`/episode/watch/${animeId}/${playerSession.sourceId}/${targetEpisode.position}`),
+                    api.post<{ code: number }>(`/episode/watch/${animeId}/${playerSession.sourceId}/${targetEpisode.position}`, undefined),
                     api.get<{ code: number }>(`/history/add/${animeId}/${playerSession.sourceId}/${targetEpisode.position}`),
                 ]).catch(error => console.error('Не удалось отметить серию просмотренной:', error));
             }

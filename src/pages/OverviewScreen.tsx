@@ -50,31 +50,18 @@ export default function OverviewScreen() {
     );
     const recommendedReleases = recommendations.data?.content ?? [];
 
-    const { data = EMPTY_DATA, isLoading, error, reload } = useAsyncLoad(signal => {
-        const post = <T,>(path: string) => api.post<PagedResponse<T>>(path, undefined, undefined, { signal });
-
-        const promise = Promise.allSettled([
-            post<DiscoverInteresting>('/discover/interesting'),
-            post<Anime>('/discover/watching/0'),
-            post<Anime>('/discover/discussing'),
-            post<DiscoverComment>('/discover/comments'),
-        ] as const).then(results => {
-            if (signal.aborted) throw new DOMException('Запрос отменён', 'AbortError');
-            const [interesting, watching, discussing, comments] = results;
-            const failedSections = results.filter(result => result.status === 'rejected').length;
-            if (failedSections === results.length) throw new Error('Не удалось загрузить обзор.');
-
-            const result = {
-                interesting: getContent(interesting),
-                watching: getContent(watching),
-                discussing: getContent(discussing),
-                comments: resolveCommentReleases(getContent(comments)),
-                failedSections,
-            };
-            return result;
-        });
-
-        return promise;
+    const { data = EMPTY_DATA, isLoading, error, reload } = useAsyncLoad(async signal => {
+        const hub = await api.get<Partial<Omit<OverviewData, 'failedSections'>>>('/discover/hub', { signal });
+        const sections = [hub.interesting, hub.watching, hub.discussing, hub.comments];
+        const failedSections = sections.filter(section => !Array.isArray(section)).length;
+        if (failedSections === sections.length) throw new Error('Invalid discover hub');
+        return {
+            interesting: Array.isArray(hub.interesting) ? hub.interesting : [],
+            watching: Array.isArray(hub.watching) ? hub.watching : [],
+            discussing: Array.isArray(hub.discussing) ? hub.discussing : [],
+            comments: Array.isArray(hub.comments) ? resolveCommentReleases(hub.comments) : [],
+            failedSections,
+        };
     }, [api], { initialData: EMPTY_DATA });
 
     const visibleInterestingIndex = data.interesting.length > 0
@@ -165,13 +152,9 @@ export default function OverviewScreen() {
                 </div>
             </section>}
 
-            {!data.interesting.length && !recommendedReleases.length && !data.watching.length && !data.discussing.length && <p className={styles.empty}>{t('overview.empty')}</p>}
+            {!data.interesting.length && !recommendedReleases.length && !data.watching.length && !data.discussing.length && !data.comments.length && <p className={styles.empty}>{t('overview.empty')}</p>}
         </>}
     </PageLayout>;
-}
-
-function getContent<T>(result: PromiseSettledResult<PagedResponse<T>>): T[] {
-    return result.status === 'fulfilled' ? result.value.content ?? [] : [];
 }
 
 function SectionTitle({ title, description }: { title: string; description?: string }) {

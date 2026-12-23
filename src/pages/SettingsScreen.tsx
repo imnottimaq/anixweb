@@ -208,9 +208,10 @@ export default function SettingsScreen(){
         player: { ...previous.player, ...player },
     }));
 
+    const shouldCheckGpu = activeTab === 'player';
     useEffect(() => {
         let isCancelled = false;
-        if (!canUseAnime4KVideo()) return;
+        if (!shouldCheckGpu || webGpuStatus !== 'checking' || !canUseAnime4KVideo()) return;
 
         void checkAnime4KVideoSupport()
             .then(isSupported => {
@@ -221,7 +222,7 @@ export default function SettingsScreen(){
             });
 
         return () => { isCancelled = true; };
-    }, []);
+    }, [shouldCheckGpu, webGpuStatus]);
 
     const upscalerWarning = webGpuStatus === 'checking'
         ? t('settings.qualityUpscale.webgpuChecking')

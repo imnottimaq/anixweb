@@ -353,9 +353,6 @@ export class AniLibriaParser {
     private static _baseAniLibriaDomain = 'aniliberty.top'
     private static _endpointUrl = '/api/v1/anime/releases'
 
-    public static idPattern = /id=(?<id>\d+)/;
-    public static episodePattern = /ep=(?<ep>\d+)/;
-
     private static checkHost(link: string) {
         let parsed: URL;
         try {
@@ -366,18 +363,19 @@ export class AniLibriaParser {
         const hostname = parsed.hostname.toLowerCase();
         const valid = hostname === 'aniliberty.top' || hostname.endsWith('.aniliberty.top') ||
                       hostname === 'anilibria.top' || hostname.endsWith('.anilibria.top') ||
-                      hostname === 'anixart.tv' || hostname.endsWith('.anixart.tv');
+                      hostname === 'anixart.tv' || hostname.endsWith('.anixart.tv') ||
+                      hostname === 'anixart.libria.fun';
         if (!valid) {
             throw new Error(`Unsupported host "${hostname}" for AniLibriaParser.`);
         }
+        return parsed;
     }
 
     public static async getDirectLinks(link: string, signal?: AbortSignal): Promise<AniLibriaReturnObject | null> {
-        this.checkHost(link);
-        const id = this.idPattern.exec(link)?.groups?.id;
-        const episode = this.episodePattern.exec(link)?.groups?.ep;
-
-        if (!id || typeof episode !== 'string') return null;
+        const { searchParams } = this.checkHost(link);
+        const id = searchParams.get('id');
+        const episode = searchParams.get('ep');
+        if (!id || !/^\d+$/.test(id) || !episode || !/^\d+(?:\.\d+)?$/.test(episode)) return null;
 
         const request = await fetch(`https://${this._baseAniLibriaDomain}${this._endpointUrl}/${id}`, { signal });
         if (!request.ok) return null;
@@ -385,23 +383,15 @@ export class AniLibriaParser {
         const body = await request.json() as AniLibriaAnime;
 
         if (!body) return null;
-        const ep = body.episodes?.find(e => e.ordinal === parseInt(episode)) ?? null;
-        
-        if (ep) {
-            return {
-                "1080": {
-                    src: ep.hls_1080
-                },
-                "720": {
-                    src: ep.hls_720
-                },
-                "480": {
-                    src: ep.hls_480
-                }
-            }
-        }
+        const ep = body.episodes?.find(e => e.ordinal === Number(episode));
+        if (!ep) return null;
 
-        return null;
+        const links: AniLibriaReturnObject = {};
+        for (const quality of ['480', '720', '1080'] as const) {
+            const src = ep[`hls_${quality}`];
+            if (src) links[quality] = { src };
+        }
+        return Object.keys(links).length ? links : null;
     }
 }
 

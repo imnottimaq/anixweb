@@ -100,7 +100,15 @@ function Compose({ editId, channelId, repostId, suggestion }: { editId?: number;
     const location = useLocation();
     const navigate = useFeedSavedNavigation();
     const state = useAsyncLoad(async signal => {
-        const [channels, article] = await Promise.all([suggestion && channelId ? loadFeedChannel(api, channelId, signal).then(channel => [channel]) : loadEditorChannels(api, signal), editId ? (suggestion ? loadFeedSuggestion(api, editId, signal) : loadFeedArticle(api, editId, signal)) : Promise.resolve(undefined)]);
+        const suggestionChannel = suggestion ? channelId : undefined;
+        const [channels, article] = await Promise.all([
+            suggestionChannel
+                ? loadFeedChannel(api, suggestionChannel, signal).then(channel => [channel])
+                : loadEditorChannels(api, signal),
+            !editId ? undefined : suggestionChannel
+                ? loadFeedSuggestion(api, suggestionChannel, editId, signal)
+                : loadFeedArticle(api, editId, signal),
+        ]);
         const restriction = !editId && !suggestion && !channels.length ? await loadFeedPostingRestriction(api, signal) : null;
         return { channels: article && !channels.some(channel => channel.id === article.channel.id) ? [...channels, article.channel] : channels, article, restriction };
     }, [api, editId, channelId, suggestion]);

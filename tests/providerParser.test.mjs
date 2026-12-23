@@ -6,6 +6,7 @@ import {
     OKParser,
     RutubeParser,
     KodikParser,
+    AniLibriaParser,
     extractVideoLinks,
     getUpstreamUrl,
     resolvePlaylistEntry,
@@ -296,4 +297,32 @@ test('Host validation: parsers reject unsupported hosts with actionable errors',
         () => KodikParser.getDirectLinks('https://evil.example.com/video'),
         err => err.message.includes('Unsupported host') && err.message.includes('KodikParser')
     );
+});
+
+test('Libria resolves Anixart iframe links and offers only available qualities', async t => {
+    const request = t.mock.method(globalThis, 'fetch', async () => Response.json({
+        episodes: [
+            { ordinal: 1, hls_720: 'https://cache.libria.fun/other.m3u8' },
+            { ordinal: 2, hls_480: '//cache.libria.fun/480.m3u8', hls_720: 'https://cache.libria.fun/720.m3u8', hls_1080: null },
+            { ordinal: 3, hls_720: null },
+        ],
+    }));
+    const signal = new AbortController().signal;
+    const url = 'https://anixart.libria.fun/public/iframe.php?ep=2&id=4857';
+    assert.deepEqual(await extractVideoLinks(url, signal), {
+        480: [{ src: 'https://cache.libria.fun/480.m3u8', type: 'application/x-mpegURL' }],
+        720: [{ src: 'https://cache.libria.fun/720.m3u8', type: 'application/x-mpegURL' }],
+    });
+    assert.deepEqual(request.mock.calls[0].arguments, ['https://aniliberty.top/api/v1/anime/releases/4857', { signal }]);
+    assert.equal(await extractVideoLinks(url.replace('ep=2', 'ep=3')), null);
+    assert.equal(await extractVideoLinks(url.replace('ep=2', 'ep=20')), null);
+});
+
+test('Libria refuses lookalike domains and malformed parameters before fetching', async t => {
+    const request = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected request'); });
+    await assert.rejects(AniLibriaParser.getDirectLinks('https://anixart.libria.fun.example.org/?id=1&ep=2'), /Unsupported host/);
+    for (const query of ['videoid=1&ep=2', 'id=1&ep=2abc', 'id=1&step=2']) {
+        assert.equal(await AniLibriaParser.getDirectLinks('https://anixart.libria.fun/public/iframe.php?' + query), null);
+    }
+    assert.equal(request.mock.callCount(), 0);
 });

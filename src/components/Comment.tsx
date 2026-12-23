@@ -90,8 +90,7 @@ export default function CommentComponent({ comment, releaseId, onReply, onEdit, 
         const appendReply = async () => {
             setIsLoading(true);
             try {
-                const existingReplies = await api.get<PagedResponse<Comment>>
-                (`${endpointPrefix}/replies/${comment.id}/0?sort=2`)
+                const existingReplies = await api.post<PagedResponse<Comment>>(`${endpointPrefix}/replies/${comment.id}/0?sort=2`, undefined);
                 if (isCancelled) return;
 
                 setReplies([
@@ -119,8 +118,7 @@ export default function CommentComponent({ comment, releaseId, onReply, onEdit, 
         if (replies.length === 0) {
             setIsLoading(true);
             try {
-                const fetchedReplies = await api.get<PagedResponse<Comment>>
-                (`${endpointPrefix}/replies/${comment.id}/0?sort=2`)
+                const fetchedReplies = await api.post<PagedResponse<Comment>>(`${endpointPrefix}/replies/${comment.id}/0?sort=2`, undefined);
                 setReplies(fetchedReplies.content);
                 setIsRepliesShown(true);
             } 

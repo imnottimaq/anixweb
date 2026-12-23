@@ -6,6 +6,7 @@ import { SettingsContext } from '../../src/shared/contexts/settingsContext';
 import { defaultAppSettings } from '../../src/shared/types/settings';
 
 const mockGet = vi.fn();
+const mockPost = vi.fn().mockResolvedValue({ code: 0 });
 const mockExtract = vi.fn();
 vi.mock('../../src/utils/LinkParser', () => ({ extractVideoLinks: (...args: unknown[]) => mockExtract(...args) }));
 vi.mock('../../src/shared/apiClient', async importOriginal => {
@@ -13,6 +14,7 @@ vi.mock('../../src/shared/apiClient', async importOriginal => {
     return {
         ...actual,
         useApi: () => ({
+            post: mockPost,
             get: (...args: unknown[]) => mockGet(...args),
         }),
     };
@@ -101,6 +103,28 @@ describe('DubSelectModal Redesign (src/modals/DubSelectModal.tsx)', () => {
         );
     });
 
+    it('marks playback via POST while retaining GET for history', async () => {
+        renderModal({ resolveSources: true });
+        fireEvent.click(await screen.findByText('Серия 2: Встреча'));
+        await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/episode/watch/100/10/2', undefined));
+        expect(mockGet).toHaveBeenCalledWith('/history/add/100/10/2');
+    });
+
+    it('starts playback even when saving the watch mark fails', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            mockPost.mockRejectedValueOnce(new Error('offline'));
+            const onEpisodeSelect = vi.fn();
+            renderModal({ resolveSources: true, onEpisodeSelect });
+            fireEvent.click(await screen.findByText('Серия 2: Встреча'));
+            await waitFor(() => expect(onEpisodeSelect).toHaveBeenCalledTimes(1));
+            expect(mockGet).toHaveBeenCalledWith('/history/add/100/10/2');
+            expect(warn).toHaveBeenCalled();
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
     it('supports autoSelect for room synchronization without marking as watched', async () => {
         const onEpisodeSelect = vi.fn();
         renderModal({
@@ -121,7 +145,7 @@ describe('DubSelectModal Redesign (src/modals/DubSelectModal.tsx)', () => {
         );
 
         // Watch endpoint must NOT be called for room auto-selection
-        expect(mockGet).not.toHaveBeenCalledWith(expect.stringContaining('/watch/'));
+        expect(mockPost).not.toHaveBeenCalled();
     });
 
     it('shows retry button on API failure and retries fetching', async () => {
@@ -172,6 +196,8 @@ describe('DubSelectModal Redesign (src/modals/DubSelectModal.tsx)', () => {
         await userEvent.keyboard('{Enter}');
         expect(onEpisodeSelect).not.toHaveBeenCalled();
         expect(screen.getAllByRole('dialog')).toHaveLength(2);
+        fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+        await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/episode/unwatch/100/10/1', undefined));
     });
 
     it('a source change invalidates pending extraction and resets the keyboard selection', async () => {

@@ -91,13 +91,13 @@ function harness(options = {}) {
         PlaybackBridge, roomPlaybackAccess, RoomPanel: () => null, ReactionOverlay: () => null,
         useEpisodeDownload: () => downloadDouble, getDownloadStreamOptions, isHlsStream, isDirectMp4Stream, formatBytes, sanitizeFilename,
         createUpscalerScope,
-        canUseAnime4KVideo: () => false, isSafariBrowser: () => false, WatchRoomSocket: Socket, getRoomParticipant: () => ({}),
+        canUseAnime4KVideo: () => false, isSafariBrowser: () => Boolean(options.safari), WatchRoomSocket: Socket, getRoomParticipant: () => ({}),
         getWatchProgress: () => ({ '1': { '1': 120, '2': 90 } }),
         saveWatchProgress: (...args) => saved.push(args),
         saveContinueWatchingItem: () => {},
         clearPlayerSession: () => { sessionCleared = true; },
         extractVideoLinks: options.extract ?? (async () => sources),
-        Hls: { isSupported: () => false }, HLS_MIME_TYPE: 'application/x-mpegURL',
+        Hls: options.Hls ?? { isSupported: () => false }, CorsFallbackFragmentLoader: class {}, HLS_MIME_TYPE: 'application/x-mpegURL',
         ASPECT_RATIOS: { original: null, '16:9': 16 / 9 }, PLAYBACK_RATES: [1, 1.5],
         defaultPlayerKeybindings: {}, styles: {}, formatTime: String,
         window: windowDouble, document: documentDouble,
@@ -136,6 +136,31 @@ function harness(options = {}) {
         event(name) { find(node => node.tag === 'video').props[name]({ currentTarget: video }); },
     };
 }
+
+test('Kodik uses hls.js despite tentative native HLS support, except on Safari or without MSE', () => {
+    for (const [safari, mse, useHlsJs] of [[false, true, true], [true, true, false], [false, false, false]]) {
+        const url = 'https://p14.solodcdn.com/video/manifest.m3u8';
+        let loaded, attached;
+        class FakeHls {
+            static isSupported() { return mse; }
+            static Events = { ERROR: 'error' };
+            loadSource(src) { loaded = src; }
+            attachMedia(video) { attached = video; }
+            on() {}
+            detachMedia() {}
+            destroy() {}
+        }
+        const h = harness({ safari, Hls: FakeHls });
+        h.props.playerSession.sources = { '720': [{ src: url, type: 'application/x-mpegURL' }] };
+        h.video.canPlayType = () => 'maybe';
+        h.render();
+        const cleanup = h.effect('setCurrentTime(0)');
+        assert.equal(loaded, useHlsJs ? url : undefined);
+        assert.equal(attached, useHlsJs ? h.video : undefined);
+        assert.equal(h.video.src, useHlsJs ? undefined : url);
+        cleanup();
+    }
+});
 
 test('saved progress waits for a decision through repeated canplay events', () => {
     const h = harness(); h.effect('setCurrentTime(0)');

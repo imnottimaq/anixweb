@@ -187,10 +187,20 @@ export async function loadFeedPostingRestriction(api: Api, signal: AbortSignal):
 export async function loadFeedSuggestions(api: Api, channelId: number, index: number, signal: AbortSignal) {
     return page(await api.post(`/article/suggestion/all/${checkedPage(index)}`, { channel_id: checkedId(channelId) }, undefined, { signal }), article);
 }
-export async function loadFeedSuggestion(api: Api, id: number, signal: AbortSignal) {
-    const result = await api.get<unknown>(`/article/suggestion/${checkedId(id)}`, { signal });
-    if (!record(result) || result.code !== 0 || !article(result.article) || result.article.id !== id) throw new Error('Invalid suggestion response');
-    return result.article;
+export async function loadFeedSuggestion(api: Api, channelId: number, id: number, signal: AbortSignal) {
+    checkedId(id);
+    const seen = new Set<number>();
+    for (let index = 0; ; index++) {
+        signal.throwIfAborted();
+        const { content, total_count } = await loadFeedSuggestions(api, channelId, index, signal);
+        const match = content.find(item => item.id === id && item.channel.id === channelId);
+        if (match) return match;
+        const previousSize = seen.size;
+        for (const item of content) seen.add(item.id);
+        if (seen.size === previousSize || (total_count !== undefined && seen.size >= total_count)) {
+            throw new Error('Suggestion not found');
+        }
+    }
 }
 export async function saveFeedArticle(api: Api, channelId: number, blocks: FeedBlock[], options: { editId?: number; repostId?: number; signed: boolean; suggestion?: boolean; signal?: AbortSignal }) {
     if ((!blocks.length && !options.repostId) || blocks.length > 50) throw new Error('Invalid article');

@@ -1,3 +1,4 @@
+import RemoteImage from '../components/RemoteImage';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader, PageLayout } from '../components/PageLayout';
@@ -222,7 +223,7 @@ export default function DownloadsScreen() {
                                     aria-label={`${t('downloads.play')}: ${ep.releaseTitle}`}
                                 >
                                     {ep.posterUrl ? (
-                                        <img src={ep.posterUrl} alt="" className={styles['poster-img']} loading="lazy" />
+                                        <RemoteImage src={ep.posterUrl} alt="" className={styles['poster-img']} loading="lazy" />
                                     ) : (
                                         <div className={styles['poster-placeholder']}>
                                             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

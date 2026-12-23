@@ -31,7 +31,7 @@ test('weekly comments resolve interleaved and forward JSON identity references t
     timestamp: 1700000000, vote_count: 1, reply_count: 0, is_spoiler: false,
   }));
   await page.route(anixartApiRoute('/discover/*'), route => new URL(upstreamUrl(route.request().url())).hostname !== 'api-s.anixsekai.com' ? route.fallback() : route.fulfill({ json: {
-    code: 0, content: new URL(upstreamUrl(route.request().url())).pathname === '/discover/comments' ? comments : [],
+    code: 0, interesting: [], watching: [], discussing: [], comments, content: [],
   } }));
   await page.goto('/overview');
   for (const [number, id, title] of [[1, 9102, 'Second season'], [2, 9101, 'First season'],
